@@ -167,7 +167,7 @@ export async function downloadGitRepository(gitUrl: string): Promise<{ files: Pr
       }
     }
 
-    throw new Error(`Could not access repository at "${gitUrl}". Ensure it is public and contains a main or master branch.`);
+    throw new HttpError(400, 'That repository could not be opened. Check the link, and that the repository is public.');
   }
 
   const rawFiles = await extractZipFiles(zipBuffer);

@@ -11,6 +11,7 @@ export const fakeDb: Record<string, any> = {};
 (globalThis as any).prisma = fakeDb;
 
 let sessionToken: string | undefined;
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- only the CommonJS export can be replaced
 require('next/headers').cookies = async () => ({
   get: () => (sessionToken ? { value: sessionToken } : undefined),
 });
@@ -34,6 +35,7 @@ export async function signInAs(user: TestUser | null) {
   };
   fakeDb.$queryRaw = async () => [{ count: 1, retryAfter: 60 }];
   fakeDb.$executeRaw = async () => 0;
+  fakeDb.$transaction = async (steps: Promise<unknown>[]) => Promise.all(steps);
 
   const { signToken } = await import('../src/lib/auth');
   // The role in the token is deliberately wrong: only the database may decide it

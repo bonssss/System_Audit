@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { Laptop, Moon, Sun } from 'lucide-react';
+import { ChangePasswordForm, DeleteAccountForm } from '@/components/layout/AccountForms';
 import { SkyHeader } from '@/components/layout/SkyHeader';
 import { useAuth } from '@/lib/auth-context';
 import { useTheme } from '@/lib/theme-context';
@@ -43,7 +44,7 @@ export default function SettingsPage() {
       </fieldset>
 
       {user && (
-        <section>
+        <section className="space-y-3">
           <h2 className="mb-3 font-display text-3xl leading-tight text-foreground">Account</h2>
           <div className={cn(panel, 'p-5 flex flex-wrap items-center justify-between gap-4')}>
             <div className="min-w-0">
@@ -55,6 +56,8 @@ export default function SettingsPage() {
               Sign out
             </button>
           </div>
+          <ChangePasswordForm />
+          <DeleteAccountForm />
         </section>
       )}
     </div>

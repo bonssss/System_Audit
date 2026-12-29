@@ -1,0 +1,12 @@
+# Keeps secrets and local files out of the image
+.env
+.env.*
+.git
+.github
+**/node_modules
+**/.next
+**/*.tsbuildinfo
+**/test
+*.md
+Dockerfile
+docker-compose.yml

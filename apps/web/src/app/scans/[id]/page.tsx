@@ -3,7 +3,6 @@
 import React, { use, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ScanIssue, Scores } from '@ai-scanner/shared';
-import { ScanProgressBar } from '@/components/layout/ScanProgressBar';
 import { SkyHeader } from '@/components/layout/SkyHeader';
 import { ErrorNote, Loading } from '@/components/layout/Status';
 import { RiskBars } from '@/components/scanner/RiskBars';
@@ -16,6 +15,8 @@ import { api } from '@/lib/api';
 import { isOpenFinding, scanHeadline } from '@/lib/finding-text';
 import { page, pageTitle, panel, primaryButton, secondaryButton } from '@/lib/ui';
 import { cn } from '@/lib/utils';
+
+const POLL_MS = 4000;
 
 type Tab = 'findings' | 'dependencies' | 'overview';
 
@@ -42,6 +43,16 @@ export default function ScanDetailPage({ params }: { params: Promise<{ id: strin
   useEffect(() => {
     fetchScan();
   }, [fetchScan]);
+
+  const isRunning = scan?.status === 'RUNNING' || scan?.status === 'PENDING';
+  useEffect(() => {
+    if (!isRunning) return;
+    const timer = setInterval(() => {
+      // Failed checks are ignored: the next one may work
+      api(`/api/scans/${id}`).then(setScan, () => {});
+    }, POLL_MS);
+    return () => clearInterval(timer);
+  }, [id, isRunning]);
 
   const changeStatus = async (issueId: string, status: ScanIssue['status']) => {
     setActionError('');
@@ -139,14 +150,16 @@ export default function ScanDetailPage({ params }: { params: Promise<{ id: strin
           <ErrorNote>{actionError}</ErrorNote>
         )}
 
-        {scan.status === 'RUNNING' && <ScanProgressBar scanId={scan.id} onComplete={fetchScan} />}
-
         {!isCompleted && (
           <p className={cn(panel, 'p-6 text-base text-foreground')}>
             {scan.status === 'FAILED'
               ? `There are no results to show. ${scan.errorMessage || ''}`
               : 'Results appear here when the scan finishes.'}
           </p>
+        )}
+
+        {isCompleted && scan.notices?.length > 0 && (
+          <p className={cn(panel, 'p-5 text-base text-foreground')}>{scan.notices.join(' ')}</p>
         )}
 
         {isCompleted && (

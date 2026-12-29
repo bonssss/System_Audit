@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { getCurrentUser } from '@/lib/auth';
+import { canAccessProject, getCurrentUser } from '@/lib/auth';
 import { generateInteractiveHtmlReport, generatePrintablePdfHtml, generateCsvReport } from '@ai-scanner/reports';
+import { errorResponse } from '@/lib/request-limits';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -14,7 +15,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const format = (req.nextUrl.searchParams.get('format') || 'HTML').toUpperCase();
 
     // Find report by scanId or reportId
-    let report = await db.report.findFirst({
+    const report = await db.report.findFirst({
       where: {
         OR: [{ id }, { scanId: id, format }],
       },
@@ -49,7 +50,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         return NextResponse.json({ success: false, error: 'Scan or Report not found' }, { status: 404 });
       }
 
-      if (scan.project.userId !== user.id) {
+      if (!canAccessProject(user, scan.project)) {
         return NextResponse.json({ success: false, error: 'Forbidden: Access denied to this report' }, { status: 403 });
       }
 
@@ -107,7 +108,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         content = generateInteractiveHtmlReport(formattedScanResult, projectName);
       }
     } else {
-      if (report?.scan.project.userId !== user.id) {
+      if (!report || !canAccessProject(user, report.scan.project)) {
         return NextResponse.json({ success: false, error: 'Forbidden: Access denied to this report' }, { status: 403 });
       }
     }
@@ -134,7 +135,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         'Content-Disposition': `attachment; filename="${safeProjectName}-Audit-Report.${fileExt}"`,
       },
     });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+  } catch (err) {
+    return errorResponse(err);
   }
 }

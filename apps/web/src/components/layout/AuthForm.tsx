@@ -7,6 +7,7 @@ import { Words } from '@/components/landing/Appear';
 import { ProblemsCard, ScoreCard } from '@/components/landing/SampleCards';
 import { ErrorNote } from '@/components/layout/Status';
 import { api, safeRedirect } from '@/lib/api';
+import { MIN_PASSWORD_LENGTH } from '@/lib/password-rules';
 import { field, iconButton, largeButton, pageTitle, primaryButton } from '@/lib/ui';
 import { usePointerDrift } from '@/lib/use-pointer-drift';
 import { cn } from '@/lib/utils';
@@ -29,7 +30,6 @@ const TEXT = {
     busy: 'Creating your account...',
   },
 };
-const MIN_PASSWORD = 6;
 const bank = 'absolute left-1/2 max-w-none pointer-events-none select-none dark:opacity-30';
 
 export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
@@ -44,7 +44,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
   usePointerDrift(sky);
   // Keeps ?redirect= when switching between the two forms
   useEffect(() => setQuery(window.location.search), []);
-  const isLongEnough = form.password.length >= MIN_PASSWORD;
+  const isLongEnough = form.password.length >= MIN_PASSWORD_LENGTH;
 
   const input = (key: keyof typeof form) => ({
     id: key,
@@ -61,8 +61,8 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
     setIsBusy(true);
     setError('');
     try {
-      const { name, ...credentials } = form;
-      await api(`/api/auth/${mode}`, { json: isRegister ? form : credentials });
+      const { email, password } = form;
+      await api(`/api/auth/${mode}`, { json: isRegister ? form : { email, password } });
       // A full page load, so that everything picks up the new session
       window.location.href = safeRedirect(new URLSearchParams(window.location.search).get('redirect'));
     } catch (err: any) {
@@ -155,7 +155,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
                   autoComplete={isRegister ? 'new-password' : 'current-password'}
                   autoCapitalize="none"
                   spellCheck={false}
-                  minLength={isRegister ? MIN_PASSWORD : undefined}
+                  minLength={isRegister ? MIN_PASSWORD_LENGTH : undefined}
                   aria-describedby={isRegister ? 'password-hint' : undefined}
                   {...input('password')}
                   className={cn(field, 'pr-14')}
@@ -180,7 +180,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
                   >
                     <Check className="w-3.5 h-3.5" strokeWidth={3} />
                   </span>
-                  At least {MIN_PASSWORD} characters
+                  At least {MIN_PASSWORD_LENGTH} characters
                 </p>
               )}
             </div>

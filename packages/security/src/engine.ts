@@ -5,27 +5,19 @@ import { detectDockerIssues, detectKubernetesIssues } from './detectors/docker-k
 
 export class SecurityAnalysisEngine {
   public scanFile(content: string, filePath: string): ScanIssue[] {
-    const issues: ScanIssue[] = [];
     const baseName = filePath.split(/[/\\]/).pop() || '';
 
-    // 1. Secrets check (all files)
-    const secretIssues = detectSecrets(content, filePath);
-    issues.push(...secretIssues);
 
-    // 2. Vulnerabilities check (source files)
-    const vulnIssues = detectVulnerabilities(content, filePath);
-    issues.push(...vulnIssues);
+    // concat, because push(...list) overflows the call stack on very long lists
+    let issues: ScanIssue[] = detectSecrets(content, filePath).concat(detectVulnerabilities(content, filePath));
 
-    // 3. Container checks
     if (baseName.toLowerCase() === 'dockerfile' || baseName.toLowerCase().startsWith('dockerfile.')) {
-      const dockerIssues = detectDockerIssues(content, filePath);
-      issues.push(...dockerIssues);
+      issues = issues.concat(detectDockerIssues(content, filePath));
     }
 
     if (baseName.endsWith('.yaml') || baseName.endsWith('.yml')) {
       if (content.includes('apiVersion:') && content.includes('kind:')) {
-        const k8sIssues = detectKubernetesIssues(content, filePath);
-        issues.push(...k8sIssues);
+        issues = issues.concat(detectKubernetesIssues(content, filePath));
       }
     }
 

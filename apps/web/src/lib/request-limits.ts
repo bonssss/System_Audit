@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
+import { logger } from './logger';
 
 const MB = 1024 * 1024;
 
 export const LIMITS = {
   authBodyBytes: 16 * 1024,
-  aiBodyBytes: 256 * 1024,
   sourceJsonBytes: 5 * MB,
   /** Compressed archive, whether uploaded or downloaded from a Git host */
   archiveBytes: 50 * MB,
@@ -29,10 +29,16 @@ export function tooLarge(what: string, maxBytes: number): HttpError {
   return new HttpError(413, `${what} is too large (maximum ${size})`);
 }
 
-/** Returns a response for an HttpError, or null when the caller should handle the error itself */
-export function httpErrorResponse(err: unknown): NextResponse | null {
-  if (!(err instanceof HttpError)) return null;
-  return NextResponse.json({ success: false, error: err.message }, { status: err.status, headers: err.headers });
+/**
+ * The response for anything a route threw. Only HttpError messages reach the visitor: other
+ * errors can name tables, hosts or settings, so those go to the server log instead.
+ */
+export function errorResponse(err: unknown): NextResponse {
+  if (err instanceof HttpError) {
+    return NextResponse.json({ success: false, error: err.message }, { status: err.status, headers: err.headers });
+  }
+  logger.error({ err }, 'Request failed');
+  return NextResponse.json({ success: false, error: 'Something went wrong on our side. Try again.' }, { status: 500 });
 }
 
 /**

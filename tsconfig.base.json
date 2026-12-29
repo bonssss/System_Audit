@@ -24,8 +24,6 @@
       "@ai-scanner/security/*": ["packages/security/src/*"],
       "@ai-scanner/scanner-core": ["packages/scanner-core/src"],
       "@ai-scanner/scanner-core/*": ["packages/scanner-core/src/*"],
-      "@ai-scanner/ai": ["packages/ai/src"],
-      "@ai-scanner/ai/*": ["packages/ai/src/*"],
       "@ai-scanner/reports": ["packages/reports/src"],
       "@ai-scanner/reports/*": ["packages/reports/src/*"]
     }

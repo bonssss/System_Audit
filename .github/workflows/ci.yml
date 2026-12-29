@@ -27,10 +27,11 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          node-version: 20 # same as the Dockerfile
+          node-version: 24 # same as the Dockerfile
           cache: npm
       - run: npm ci
       - run: npx tsc --noEmit -p apps/web
+      - run: npm run lint
       - run: npm test
 
   build:
@@ -50,14 +51,13 @@ jobs:
     env:
       # Throwaway database that only exists while this job runs
       DATABASE_URL: postgresql://postgres@localhost:5432/ci
-      AI_PROVIDER: local
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
       - run: npm ci
       - run: npm run build
@@ -82,5 +82,5 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 24
       - run: npm audit --audit-level=high

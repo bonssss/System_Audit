@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { canAccessProject, getCurrentUser } from '@/lib/auth';
 import { compareSeverity } from '@ai-scanner/shared';
+import { failStuckScans } from '@/lib/scanner-service';
+import { errorResponse } from '@/lib/request-limits';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -11,6 +13,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     }
 
     const { id } = await params;
+    await failStuckScans(user.id);
 
     const scanIncludes = {
       project: true,
@@ -93,9 +96,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       select: { content: true },
     });
     let architecture = null;
+    let notices: string[] = [];
     if (jsonReport?.content) {
       try {
-        architecture = JSON.parse(jsonReport.content).architecture ?? null;
+        const stored = JSON.parse(jsonReport.content);
+        architecture = stored.architecture ?? null;
+        notices = stored.notices ?? [];
       } catch {
         architecture = null;
       }
@@ -106,11 +112,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       data: {
         ...scan,
         architecture,
+        notices,
         issues: formattedIssues,
         dependencies: formattedDeps,
       },
     });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message || 'Internal Server Error' }, { status: 500 });
+  } catch (err) {
+    return errorResponse(err);
   }
 }

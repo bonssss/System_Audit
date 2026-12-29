@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { verifyPassword, signToken, AUTH_COOKIE_NAME } from '@/lib/auth';
+import { verifyPassword, setSessionCookie } from '@/lib/auth';
 import { clientIp, enforceRateLimit, resetRateLimit } from '@/lib/rate-limit';
-import { httpErrorResponse, LIMITS, readJsonLimited } from '@/lib/request-limits';
+import { errorResponse, LIMITS, readJsonLimited } from '@/lib/request-limits';
 import { z } from 'zod';
 
 const loginSchema = z.object({
@@ -48,13 +48,6 @@ export async function POST(req: NextRequest) {
 
     await resetRateLimit('loginAccount', email.toLowerCase());
 
-    const token = signToken({
-      userId: user.id,
-      email: user.email,
-      name: user.name || '',
-      role: user.role,
-    });
-
     const response = NextResponse.json({
       success: true,
       data: {
@@ -65,23 +58,10 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    response.cookies.set({
-      name: AUTH_COOKIE_NAME,
-      value: token,
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 7 * 24 * 60 * 60, // 7 days
-    });
+    setSessionCookie(response, user);
 
     return response;
-  } catch (error: any) {
-    const limited = httpErrorResponse(error);
-    if (limited) return limited;
-    return NextResponse.json(
-      { success: false, error: error.message || 'Login failed' },
-      { status: 500 }
-    );
+  } catch (err) {
+    return errorResponse(err);
   }
 }

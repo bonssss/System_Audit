@@ -2,16 +2,20 @@
 export async function api<T = any>(path: string, options: { method?: string; json?: unknown; form?: FormData } = {}): Promise<T> {
   const { method, json, form } = options;
   let body: any;
+  let isTooLarge = false;
   try {
     const res = await fetch(path, {
       method: method ?? (json || form ? 'POST' : 'GET'),
       headers: json ? { 'Content-Type': 'application/json' } : undefined,
       body: json ? JSON.stringify(json) : form,
     });
-    body = await res.json();
+    // The host can refuse a big upload before it reaches the app, and does not answer in JSON
+    if (res.status === 413 && !res.headers.get('content-type')?.includes('json')) isTooLarge = true;
+    else body = await res.json();
   } catch {
     throw new Error('The server could not be reached. Check your connection and try again.');
   }
+  if (isTooLarge) throw new Error('That file is too large to upload here. Scan the project from its GitHub link instead.');
   if (!body.success) throw new Error(body.error || 'Something went wrong. Try again.');
   return body.data;
 }

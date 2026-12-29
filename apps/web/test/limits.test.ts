@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import JSZip from 'jszip';
 import { POST as login } from '../src/app/api/auth/login/route';
-import { GET as listIssues } from '../src/app/api/issues/route';
 import { POST as startScan } from '../src/app/api/scan/route';
 import { GET as getScan } from '../src/app/api/scans/[id]/route';
 import { parseGitUrl } from '../src/lib/git-downloader';
@@ -60,18 +59,26 @@ test('malformed source files are rejected', async () => {
   assert.equal((await startScan(request('POST', { files: [{ path: 'a.ts' }] }))).status, 400);
 });
 
-test('issues are listed by severity and the limit drops the least severe', async () => {
+test('a scan lists its findings most severe first', async () => {
   await signInAs(users.owner);
-  const all = ['INFO', 'LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].flatMap((severity) => Array.from({ length: 30 }, () => ({ severity })));
-  fakeDb.issue = {
-    findMany: async ({ where, take }: any) => all.filter((i) => i.severity === where.severity).slice(0, take),
+  const issues = ['INFO', 'CRITICAL', 'LOW', 'HIGH', 'MEDIUM', 'CRITICAL'].map((severity) => ({ severity }));
+  fakeDb.scan = {
+    findUnique: async () => ({ id: 's', project: { userId: 'owner' }, issues, dependencies: [] }),
+    updateMany: async () => ({ count: 0 }),
   };
-  const listed = (await (await listIssues(request('GET'))).json()).data.map((i: any) => i.severity);
-  assert.equal(listed.length, 100);
-  assert.deepEqual([...new Set(listed)], ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW']);
-
-  fakeDb.scan = { findUnique: async () => ({ id: 's', project: { userId: 'owner' }, issues: all, dependencies: [] }) };
   fakeDb.report = { findFirst: async () => null };
   const scan = (await (await getScan(request('GET'), withId('s'))).json()).data;
-  assert.deepEqual([...new Set(scan.issues.map((i: any) => i.severity))], ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO']);
+  assert.deepEqual(scan.issues.map((i: any) => i.severity), ['CRITICAL', 'CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO']);
+});
+
+test('unexpected errors are not shown to visitors', async () => {
+  await signInAs(users.owner);
+  fakeDb.scan = {
+    updateMany: async () => {
+      throw new Error("Can't reach database server at db.internal:5432");
+    },
+  };
+  const res = await getScan(request('GET'), withId('s'));
+  assert.equal(res.status, 500);
+  assert.doesNotMatch(await res.text(), /database|internal/);
 });

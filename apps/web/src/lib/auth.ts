@@ -1,7 +1,20 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import { createHash } from 'crypto';
 import { cookies } from 'next/headers';
+import type { NextResponse } from 'next/server';
+import { z } from 'zod';
 import { db } from './db';
+import { MIN_PASSWORD_LENGTH } from './password-rules';
+import { enforceRateLimit, resetRateLimit } from './rate-limit';
+import { HttpError } from './request-limits';
+
+/** For new passwords only: existing accounts may have shorter ones */
+export const newPasswordSchema = z
+  .string()
+  .min(MIN_PASSWORD_LENGTH, `Password must be at least ${MIN_PASSWORD_LENGTH} characters`)
+  // bcrypt ignores everything after 72 bytes
+  .refine((p) => Buffer.byteLength(p) <= 72, 'Password must be at most 72 characters');
 
 const MIN_SECRET_LENGTH = 32;
 
@@ -31,6 +44,8 @@ export interface UserSessionPayload {
   email: string;
   name: string;
   role: string;
+  /** See passwordVersion */
+  pv?: string;
 }
 
 /**
@@ -79,33 +94,65 @@ export function canAccessProject(
   return user.role === 'ADMIN' || project.userId === user.id;
 }
 
+/** Changes with the password, so tokens issued before a password change stop working */
+function passwordVersion(passwordHash: string): string {
+  return createHash('sha256').update(passwordHash).digest('hex').slice(0, 16);
+}
+
+const SESSION_COOKIE = {
+  name: AUTH_COOKIE_NAME,
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: 'lax',
+  path: '/',
+} as const;
+
+type SessionUser = { id: string; email: string; name: string | null; role: string; passwordHash: string | null };
+
+export function setSessionCookie(response: NextResponse, user: SessionUser): void {
+  const token = signToken({
+    userId: user.id,
+    email: user.email,
+    name: user.name || '',
+    role: user.role,
+    pv: passwordVersion(user.passwordHash ?? ''),
+  });
+  response.cookies.set({ ...SESSION_COOKIE, value: token, maxAge: 7 * 24 * 60 * 60 });
+}
+
+export function clearSessionCookie(response: NextResponse): void {
+  response.cookies.set({ ...SESSION_COOKIE, value: '', expires: new Date(0) });
+}
+
 /**
- * Get the currently logged-in user from the session cookie
+ * The signed-in user, or null. Throws when the server or database is broken, so that an
+ * outage is not mistaken for being signed out.
  */
 export async function getCurrentUser() {
   getJwtSecret();
-  try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get(AUTH_COOKIE_NAME)?.value;
-    if (!token) return null;
+  const token = (await cookies()).get(AUTH_COOKIE_NAME)?.value;
+  const payload = token ? verifyToken(token) : null;
+  if (!payload?.userId) return null;
 
-    const payload = verifyToken(token);
-    if (!payload || !payload.userId) return null;
+  const found = await db.user.findUnique({
+    where: { id: payload.userId },
+    select: { id: true, name: true, email: true, role: true, createdAt: true, passwordHash: true },
+  });
+  if (!found) return null;
 
-    const user = await db.user.findUnique({
-      where: { id: payload.userId },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        role: true,
-        avatarUrl: true,
-        createdAt: true,
-      },
-    });
+  const { passwordHash, ...user } = found;
+  // Tokens from before this check existed have no version; they expire within a week
+  if (payload.pv && payload.pv !== passwordVersion(passwordHash ?? '')) return null;
+  return user;
+}
 
-    return user;
-  } catch (error) {
-    return null;
+/** Checks a signed-in user's password before a sensitive change. Throws an HttpError when it is wrong. */
+export async function confirmPassword(userId: string, password: string) {
+  await enforceRateLimit('passwordUser', userId);
+  const user = await db.user.findUnique({ where: { id: userId } });
+  if (!user?.passwordHash || !(await verifyPassword(password, user.passwordHash))) {
+    throw new HttpError(400, 'That is not your current password');
   }
+  await resetRateLimit('passwordUser', userId);
+  return user;
 }

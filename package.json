@@ -1,8 +1,8 @@
 {
-  "name": "ai-project-scanner",
+  "name": "system-audit",
   "version": "1.0.0",
   "private": true,
-  "description": "Commercial-grade AI-powered System Audit & Code Security Platform",
+  "description": "Scans a project for security problems, risky packages and messy code",
   "workspaces": [
     "apps/*",
     "packages/*"
@@ -12,7 +12,7 @@
     "build": "npm run build --workspace=@ai-scanner/web",
     "start": "npm run start --workspace=apps/web",
     "postinstall": "npm run prisma:generate --workspace=@ai-scanner/web",
-    "lint": "npm run lint --workspaces",
+    "lint": "npm run lint --workspaces --if-present",
     "test": "npm run test --workspaces --if-present"
   },
   "devDependencies": {
