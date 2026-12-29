@@ -11,6 +11,9 @@ export const RATE_LIMITS = {
   loginAccount: { max: 10, windowSeconds: 15 * MINUTE },
   loginIp: { max: 50, windowSeconds: 15 * MINUTE },
   registerIp: { max: 10, windowSeconds: HOUR },
+  /** Low, because every attempt can send someone an email */
+  resetEmailAccount: { max: 3, windowSeconds: HOUR },
+  resetEmailIp: { max: 10, windowSeconds: HOUR },
   scanUser: { max: 30, windowSeconds: HOUR },
   /** Password checks by someone already signed in */
   passwordUser: { max: 10, windowSeconds: 15 * MINUTE },

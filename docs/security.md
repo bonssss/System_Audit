@@ -8,6 +8,7 @@ What protects the app and its data, and what does not yet.
 - The session is a signed token (HS256) in a cookie that scripts cannot read. It lasts 7 days.
 - Every request loads the user from the database, so a deleted account or changed role takes effect at once.
 - Changing the password makes all earlier sessions invalid.
+- A password reset link works once, for an hour, and also signs out all other devices. The page for asking never shows whether an address has an account. The code is not stored, is not sent to analytics, and stays out of server logs in production.
 - New accounts are always `DEVELOPER`. A role sent with the registration is ignored.
 - After sign-in, visitors are only sent to pages on this site.
 
@@ -29,10 +30,12 @@ Projects, scans, findings and reports can only be opened by their owner or an `A
 | Sign-in, per account | 10 in 15 minutes |
 | Sign-in, per address | 50 in 15 minutes |
 | Registration, per address | 10 per hour |
+| Reset emails, per account | 3 per hour |
+| Reset emails, per address | 10 per hour |
 | Scans, per user | 30 per hour |
 | Password checks in Settings, per user | 10 in 15 minutes |
 
-A correct password resets the count for that account.
+A correct password, or a new one set with a reset link, clears the sign-in count for that account.
 
 ## What is stored
 
@@ -41,7 +44,7 @@ A correct password resets the count for that account.
 - Findings, including the lines of code they quote. Secrets that the scanner recognises are masked first. Scans from before that change may still contain them, so delete those
 - File names and sizes, for up to 100 files per scan
 
-Full source files are not stored. Visits are counted by Vercel Analytics and Statcounter.
+Full source files are not stored. Visits are counted by Vercel Analytics and Statcounter. Resend receives the email address when a reset link is sent.
 
 ## Browser protection
 
@@ -49,7 +52,7 @@ Set in [`next.config.ts`](../apps/web/next.config.ts): a content security policy
 
 ## Known gaps
 
-- No password reset by email, email confirmation or two-step sign-in.
+- No email confirmation or two-step sign-in.
 - Someone can block sign-in to an account for up to 15 minutes by entering wrong passwords for it.
 - If the limit counter's database query fails, the request is allowed.
 - The content security policy allows inline scripts, which Next.js and the theme script need.

@@ -16,6 +16,12 @@ require('next/headers').cookies = async () => ({
   get: () => (sessionToken ? { value: sessionToken } : undefined),
 });
 
+/** Work that routes do after answering */
+let afterResponse: Promise<unknown> = Promise.resolve();
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- as above
+Object.defineProperty(require('next/server'), 'after', { value: (task: () => Promise<unknown>) => (afterResponse = task()) });
+export const settled = () => afterResponse;
+
 export interface TestUser {
   id: string;
   role: string;

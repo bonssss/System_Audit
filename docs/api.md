@@ -19,6 +19,7 @@ The site uses this API itself. It is not a public, versioned API and can change 
 | 429 | Too many attempts. The `Retry-After` header gives the seconds to wait |
 | 500 | Something failed on the server. Details are only in the server log |
 | 502 | GitHub or GitLab did not send the project |
+| 503 | The site is not set up to send email |
 
 ## Account
 
@@ -28,6 +29,8 @@ The site uses this API itself. It is not a public, versioned API and can change 
 | `POST /api/auth/login` | `email`, `password` | |
 | `POST /api/auth/logout` | | |
 | `GET /api/auth/me` | | Returns `{ "success": true, "user": ... }`, without `data` |
+| `POST /api/auth/forgot-password` | `email` | Emails a reset link. The answer does not show whether the address has an account |
+| `POST /api/auth/reset-password` | `token`, `password` | Uses the code from the email, then signs in. Signs out all other devices |
 | `POST /api/auth/password` | `currentPassword`, `newPassword` | Signs out all other devices |
 | `DELETE /api/auth/me` | `password` | Deletes the account, its projects and scans |
 

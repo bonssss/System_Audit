@@ -7,9 +7,24 @@
 | `DATABASE_URL` | Yes | PostgreSQL connection string |
 | `JWT_SECRET` | Yes | Private random value of at least 32 characters. Create it with `openssl rand -hex 32`. Use a different one for each environment |
 | `POSTGRES_PASSWORD` | Docker Compose only | Password for the included database. Letters and digits only |
+| `RESEND_API_KEY` | For email | API key from [Resend](https://resend.com) |
+| `EMAIL_FROM` | For email | Sender, such as `System Audit <noreply@example.com>` |
+| `APP_URL` | For email, except on Vercel | Public address of the site, such as `https://audit.example.com` |
 | `LOG_LEVEL` | No | `debug`, `info` (default), `warn` or `error` |
 
 The server refuses a missing or short `JWT_SECRET`, and the two example values that this repository once published. Changing it signs everyone out.
+
+## Email
+
+Email is only used for "forgot password". Without it, everything else works, and that page says that the site can't send email yet.
+
+1. Create an account at [Resend](https://resend.com) and add a domain you own. A `vercel.app` address does not work.
+2. Add the DNS records that Resend shows, and wait until the domain is verified.
+3. Create an API key that may only send email.
+4. Set `RESEND_API_KEY` and `EMAIL_FROM`, with an address at that domain. Outside Vercel, set `APP_URL` too. On Vercel, set it only if the links should use another address than the project's main one.
+5. Redeploy, then try "Forgot your password?" with your own account.
+
+During development, the link is written to the server log instead when `RESEND_API_KEY` or `EMAIL_FROM` is not set.
 
 ## Vercel
 
@@ -63,6 +78,7 @@ GitHub runs [`production-check.yml`](../.github/workflows/production-check.yml) 
 | "Something went wrong on our side" everywhere, also when signed out | `JWT_SECRET` is missing, too short or an old example value |
 | Only sign-in and pages with data fail | The database cannot be reached, or its tables are missing |
 | Wrong passwords are never blocked | The `RateLimit` table is missing. The log says "Rate limit check failed" |
+| No reset email arrives | The log says "Password reset email could not be sent" with Resend's answer. Often the domain is not verified. Nothing is logged when the address has no account |
 | A scan stays "in progress" | The host stopped it. It is marked as failed after 15 minutes |
 | "That file is too large to upload here" | The host's upload limit. Use the GitHub link |
 | Sign-in works, but you are signed out at once | The site is opened over plain HTTP |

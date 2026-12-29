@@ -27,7 +27,6 @@ The scanner is rule based. It reads your code as text and never runs it.
 - It can miss problems and raise false alarms. A clean scan is not proof that a project is secure.
 - The built-in list of vulnerable packages is short: 7 entries for 6 packages. Run `npm audit` or similar as well.
 - GitHub repositories must be public, and only their default branch is scanned. GitLab links often fail, because GitLab refuses most direct downloads.
-- There is no "forgot password" email yet.
 
 ## Run it locally
 
@@ -48,6 +47,7 @@ Open http://localhost:3000.
 | :--- | :--- |
 | `DATABASE_URL` | PostgreSQL connection string |
 | `JWT_SECRET` | Private random value of at least 32 characters (`openssl rand -hex 32`). Sign-in does not work without it |
+| `RESEND_API_KEY`, `EMAIL_FROM` | Optional: send "forgot password" emails, see [Email](docs/deployment.md#email) |
 | `LOG_LEVEL` | Optional: `debug`, `info` (default), `warn` or `error` |
 
 ## Run it with Docker
@@ -67,7 +67,7 @@ This starts the app and its own PostgreSQL database, and creates the tables. For
 | [Checks and scoring](docs/checks.md) | What is checked, how scores are calculated, and scan limits |
 | [Architecture](docs/architecture.md) | How the parts fit together, a scan step by step, and the data model |
 | [API](docs/api.md) | The requests behind the site |
-| [Deployment](docs/deployment.md) | Vercel, Docker, database changes and troubleshooting |
+| [Deployment](docs/deployment.md) | Vercel, Docker, email, database changes and troubleshooting |
 | [Security](docs/security.md) | What protects accounts and data, and the known gaps |
 | [Development](docs/development.md) | Tests, adding a check and conventions |
 
@@ -94,7 +94,7 @@ packages/shared          Types, rules and scoring
 
 ## Privacy
 
-Source files are not stored, but the lines quoted by findings are. Visits are counted with Vercel Analytics and Statcounter. If you run your own copy, remove or replace both in `apps/web/src/app/layout.tsx`.
+Source files are not stored, but the lines quoted by findings are. Visits are counted with Vercel Analytics and Statcounter. If you run your own copy, remove or replace both in `apps/web/src/components/layout/SiteAnalytics.tsx`.
 
 ## License
 

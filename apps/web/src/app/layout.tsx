@@ -1,10 +1,9 @@
 import type { Metadata } from 'next';
 import { Instrument_Sans, JetBrains_Mono } from 'next/font/google';
 import localFont from 'next/font/local';
-import Script from 'next/script';
-import { Analytics } from '@vercel/analytics/next';
 import './globals.css';
 import { AppNav } from '@/components/layout/AppNav';
+import { SiteAnalytics } from '@/components/layout/SiteAnalytics';
 import { AuthProvider } from '@/lib/auth-context';
 import { ThemeProvider } from '@/lib/theme-context';
 
@@ -72,37 +71,7 @@ export default function RootLayout({
           </AuthProvider>
         </ThemeProvider>
 
-        <Analytics />
-
-        {/* Statcounter Code */}
-        <Script id="statcounter-config" strategy="afterInteractive">
-          {`
-            var sc_project=13353564; 
-            var sc_invisible=1; 
-            var sc_security="d1397a02"; 
-          `}
-        </Script>
-        <Script
-          src="https://www.statcounter.com/counter/counter.js"
-          strategy="afterInteractive"
-        />
-        <noscript>
-          <div className="statcounter">
-            <a
-              title="Web Analytics Made Easy - Statcounter"
-              href="https://statcounter.com/"
-              target="_blank"
-              rel="noreferrer"
-            >
-              <img
-                className="statcounter"
-                src="https://c.statcounter.com/13353564/0/d1397a02/1/"
-                alt="Web Analytics Made Easy - Statcounter"
-                referrerPolicy="no-referrer-when-downgrade"
-              />
-            </a>
-          </div>
-        </noscript>
+        <SiteAnalytics />
       </body>
     </html>
   );
