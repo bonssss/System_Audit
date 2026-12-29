@@ -2,19 +2,12 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { HeatField, HotSpot } from '@/components/heat/HeatField';
 import { ErrorNote } from '@/components/layout/Status';
 import { api, safeRedirect } from '@/lib/api';
 import { field, pageTitle, primaryButton } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { Brand } from './Brand';
 import { ThemeToggle } from './ThemeToggle';
-
-const SPOTS: HotSpot[] = [
-  { title: '', place: '', x: 0.3, z: -0.1, heat: 1.1 },
-  { title: '', place: '', x: -0.5, z: 0.5, heat: 0.75 },
-  { title: '', place: '', x: 0.75, z: 0.8, heat: 0.6 },
-];
 
 const TEXT = {
   login: { title: 'Welcome back', submit: 'Sign in', busy: 'Signing in...' },
@@ -55,17 +48,15 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
 
   return (
     <div className="flex-1 grid lg:grid-cols-2">
-      <div className="relative min-h-52 bg-[#0f0818] text-white p-6 sm:p-10 flex flex-col gap-[6vh]">
-        <HeatField spots={SPOTS} />
-        <Link href="/" className="relative self-start">
+      <div className="relative m-3 min-h-52 rounded-[2rem] sky text-white p-6 sm:p-10 overflow-hidden dark:brightness-75">
+        <img src="/sky/clouds.webp" alt="" className="absolute left-1/2 -ml-[60%] bottom-0 w-[120%] max-w-none h-1/2 object-cover object-top animate-drift" />
+        <Link href="/" className="relative inline-block">
           <Brand />
         </Link>
-        <p className="relative hidden lg:block font-display text-[clamp(3rem,5.6vw,6rem)] leading-[0.88]">
-          See where
+        <p className="relative hidden lg:block mt-[9vh] font-display text-[clamp(3.5rem,6vw,6.5rem)] leading-[0.95]">
+          Ship with a
           <br />
-          your code
-          <br />
-          runs hot.
+          <em>clear</em> head.
         </p>
       </div>
       <div className="relative px-4 sm:px-10 py-12 flex items-start lg:items-center justify-center">

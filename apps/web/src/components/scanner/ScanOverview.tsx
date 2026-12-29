@@ -43,7 +43,7 @@ export function ScanOverview({ scores, hasCritical, statistics, languages, archi
     <div className="space-y-6">
       <section className={cn(panel, 'p-5 sm:p-7 grid md:grid-cols-[2fr_3fr] gap-8 md:gap-14')}>
         <div className="min-w-0">
-          <h3 className="mb-3 text-xl font-bold text-foreground">
+          <h3 className="mb-3 font-display text-3xl leading-tight text-foreground">
             Grade {scores.grade}, {scores.overall} out of 100
           </h3>
           <p className="mb-6 text-base text-muted-foreground">
@@ -69,7 +69,7 @@ export function ScanOverview({ scores, hasCritical, statistics, languages, archi
               </div>
               <div className="h-2 rounded-full bg-secondary overflow-hidden">
                 <div
-                  className={`h-full rounded-full ${value < 40 ? 'bg-[#f0321a]' : value < 70 ? 'bg-[#ff8a1a]' : 'bg-[#7d5cc4]'}`}
+                  className={`h-full rounded-full ${value < 40 ? 'bg-[#e5342b]' : value < 70 ? 'bg-[#ff9330]' : 'bg-brand'}`}
                   style={{ width: `${value}%` }}
                 />
               </div>

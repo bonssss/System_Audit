@@ -3,36 +3,54 @@
 import React from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
+import { Brand } from '@/components/layout/Brand';
+import { primaryButton } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 
-const base = 'inline-flex items-center justify-center rounded-lg font-semibold transition-[background-color,transform] active:scale-[0.98]';
-const hot = `${base} bg-[#ffd447] text-[#160b22] hover:bg-[#ffe78f]`;
+const LINKS = [
+  { label: 'Example', href: '#example' },
+  { label: 'What it checks', href: '/rules' },
+  { label: 'Questions', href: '#questions' },
+];
+const navLink = 'min-h-11 px-3.5 flex items-center rounded-full text-base text-muted-foreground hover:text-foreground whitespace-nowrap transition-colors';
+// The small curves that join the bar to the white edge of the page
+const curve = 'absolute top-3 w-5 h-5';
 
-export function LandingNavActions() {
+export function LandingNav() {
   const { user, isLoading } = useAuth();
-  if (isLoading) return null;
-  return user ? (
-    <Link href="/dashboard" className={cn(hot, 'min-h-11 px-4 text-sm')}>
-      Your projects
-    </Link>
-  ) : (
-    <Link href="/login" className="min-h-11 px-3 flex items-center text-sm font-semibold hover:underline underline-offset-4">
-      Sign in
-    </Link>
+  return (
+    <>
+      {/* Keeps the white edge above the sky while it scrolls, for the bar to hang from */}
+      <div aria-hidden className="fixed top-0 inset-x-0 z-40 h-3 bg-background" />
+      <header className="fixed top-0 left-1/2 -translate-x-1/2 z-40 bg-background rounded-b-3xl">
+        <span aria-hidden className={cn(curve, 'right-full bg-[radial-gradient(circle_at_0_100%,transparent_19.5px,#fff_20px)]')} />
+        <span aria-hidden className={cn(curve, 'left-full bg-[radial-gradient(circle_at_100%_100%,transparent_19.5px,#fff_20px)]')} />
+        <nav aria-label="Main" className="flex items-center gap-1 p-2 pl-3">
+          <Link href="/" aria-label="System Audit home" className="mr-1 md:mr-5">
+            <Brand nameClassName="max-[420px]:hidden" />
+          </Link>
+          {LINKS.map(({ label, href }) => (
+            <Link key={href} href={href} className={cn(navLink, 'hidden md:flex')}>
+              {label}
+            </Link>
+          ))}
+          {!isLoading && !user && (
+            <Link href="/login" className={navLink}>
+              Sign in
+            </Link>
+          )}
+          <StartLink className="text-base" />
+        </nav>
+      </header>
+    </>
   );
 }
 
-export function LandingStartLink({ onHot = false }: { onHot?: boolean }) {
+export function StartLink({ className }: { className?: string }) {
   const { user } = useAuth();
   return (
-    <Link
-      href={user ? '/dashboard' : '/register'}
-      className={cn(
-        onHot ? `${base} bg-[#160b22] text-white hover:bg-[#3a1d5c] focus-visible:outline-[#160b22]` : hot,
-        'min-h-14 px-7 text-lg'
-      )}
-    >
-      Scan a project
+    <Link href={user ? '/dashboard' : '/register'} className={cn(primaryButton, 'whitespace-nowrap', className)}>
+      {user ? 'Your projects' : 'Scan a project'}
     </Link>
   );
 }

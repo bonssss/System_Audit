@@ -1,16 +1,14 @@
 import React from 'react';
+import { cn } from '@/lib/utils';
 
-export function Brand() {
+export function Brand({ nameClassName }: { nameClassName?: string }) {
   return (
-    <span className="flex items-center gap-2.5 text-base font-bold tracking-tight whitespace-nowrap">
-      <svg aria-hidden viewBox="0 0 32 32" className="w-8 h-8 flex-none">
-        <rect width="32" height="32" rx="7" fill="#160b22" />
-        <rect x="6" y="18" width="4" height="8" fill="#7d5cc4" />
-        <rect x="11.3" y="13" width="4" height="13" fill="#d22f7a" />
-        <rect x="16.6" y="6" width="4" height="20" fill="#ffd447" />
-        <rect x="21.9" y="11" width="4" height="15" fill="#ff5a26" />
+    <span className="flex items-center gap-2.5 font-display text-2xl leading-none whitespace-nowrap">
+      <svg aria-hidden viewBox="0 0 32 32" className="w-9 h-9 flex-none">
+        <circle cx="16" cy="16" r="16" fill="#0050f0" />
+        <path fill="#fff" d="M1.6 23.4a6.2 6.2 0 0 1 7.3-5.6 7.4 7.4 0 0 1 13.9-1.4 6.3 6.3 0 0 1 8.4 4.6A16 16 0 0 1 1.6 23.4Z" />
       </svg>
-      System Audit
+      <span className={cn(nameClassName)}>System Audit</span>
     </span>
   );
 }

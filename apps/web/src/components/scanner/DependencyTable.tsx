@@ -25,7 +25,7 @@ export function DependencyTable({ dependencies }: { dependencies: DependencyItem
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="text-xl font-bold text-foreground">
+        <h3 className="font-display text-3xl leading-tight text-foreground">
           {affected.length === 0
             ? `No known problems in ${dependencies.length} package${dependencies.length === 1 ? '' : 's'}`
             : `${affected.length} of ${dependencies.length} package${dependencies.length === 1 ? '' : 's'} need${affected.length === 1 ? 's' : ''} an update`}

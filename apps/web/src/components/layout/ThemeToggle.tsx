@@ -12,7 +12,7 @@ export function ThemeToggle({ className = 'text-muted-foreground hover:text-fore
       type="button"
       onClick={toggleTheme}
       aria-label={resolvedTheme === 'dark' ? 'Use light mode' : 'Use dark mode'}
-      className={`w-11 h-11 flex-none flex items-center justify-center rounded-lg transition-colors ${className}`}
+      className={`w-11 h-11 flex-none flex items-center justify-center rounded-full transition-colors ${className}`}
     >
       <Icon aria-hidden className="w-5 h-5" />
     </button>

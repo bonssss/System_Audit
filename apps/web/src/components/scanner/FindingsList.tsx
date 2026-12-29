@@ -88,9 +88,9 @@ export function FindingsList({ issues, onStatusChange, showFilters = true }: Fin
               aria-pressed={active}
               onClick={() => setSeverity(level)}
               className={cn(
-                'min-h-11 px-3.5 rounded-lg border text-sm font-medium transition-colors',
+                'min-h-11 px-4 rounded-full border text-sm font-medium transition-colors',
                 active
-                  ? 'bg-foreground text-background border-foreground'
+                  ? 'bg-primary text-primary-foreground border-primary'
                   : 'bg-surface border-border hover:bg-surface-hover',
                 !active && level !== 'ALL' && getSeverityColor(level).text
               )}
@@ -124,7 +124,7 @@ export function FindingsList({ issues, onStatusChange, showFilters = true }: Fin
         return (
           <section key={group.id} className="space-y-3">
             <div className="flex flex-wrap items-baseline gap-x-3">
-              <h3 className="text-xl font-bold text-foreground">{group.title}</h3>
+              <h3 className="font-display text-3xl text-foreground">{group.title}</h3>
               <span className="text-sm text-muted-foreground">{group.hint}</span>
             </div>
             <div className={cn(panel, 'overflow-hidden divide-y divide-border')}>
@@ -215,7 +215,7 @@ function Finding({ issue, isExpanded, isSaving, onToggle, onStatus }: FindingPro
           {(issue.location.snippet || text.example) && (
             <div className="border border-border rounded-xl overflow-hidden divide-y divide-border">
               {issue.location.snippet && <CodeLine label="Your code" code={issue.location.snippet} className="bg-rose-500/5" />}
-              {text.example && <CodeLine label="Example of a fix" code={text.example} className="bg-primary/5" />}
+              {text.example && <CodeLine label="Example of a fix" code={text.example} className="bg-emerald-500/5" />}
             </div>
           )}
 

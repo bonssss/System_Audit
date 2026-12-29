@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { ScanIssue, Scores } from '@ai-scanner/shared';
 import { ScanProgressBar } from '@/components/layout/ScanProgressBar';
 import { ErrorNote, Loading } from '@/components/layout/Status';
-import { HeatStrip } from '@/components/heat/HeatStrip';
+import { RiskBars } from '@/components/scanner/RiskBars';
 import { DependencyTable } from '@/components/scanner/DependencyTable';
 import { ExportMenu } from '@/components/scanner/ExportMenu';
 import { FindingsList } from '@/components/scanner/FindingsList';
@@ -127,7 +127,7 @@ export default function ScanDetailPage({ params }: { params: Promise<{ id: strin
         </div>
 
         {isCompleted && issues.some(isOpenFinding) && (
-          <HeatStrip
+          <RiskBars
             max={150}
             counts={issues.filter(isOpenFinding).reduce<Record<string, number>>((n, i) => ({ ...n, [i.severity]: (n[i.severity] ?? 0) + 1 }), {})}
             className="h-16"

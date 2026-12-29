@@ -6,7 +6,7 @@ import { AuthProvider } from '@/lib/auth-context';
 import { ThemeProvider } from '@/lib/theme-context';
 
 export const metadata: Metadata = {
-  title: 'System Audit: see where your code runs hot',
+  title: 'System Audit: ship with a clear head',
   description: 'Scan a project for security problems, risky packages and messy code, and get a short list of what to fix first.',
   icons: {
     icon: [

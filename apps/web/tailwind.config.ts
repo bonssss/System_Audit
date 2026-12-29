@@ -1,7 +1,8 @@
 import type { Config } from 'tailwindcss';
 
 const config: Config = {
-  darkMode: ['class'],
+  // A .light part of the page keeps its light colours inside a dark one
+  darkMode: ['variant', '&:is(.dark *):not(.light *)'],
   content: [
     './src/pages/**/*.{js,ts,jsx,tsx,mdx}',
     './src/components/**/*.{js,ts,jsx,tsx,mdx}',
@@ -43,6 +44,7 @@ const config: Config = {
           DEFAULT: 'var(--destructive)',
           foreground: 'var(--destructive-foreground)',
         },
+        brand: 'var(--brand)',
         border: 'var(--border)',
         'border-subtle': 'var(--border-subtle)',
         input: 'var(--input)',
@@ -64,16 +66,21 @@ const config: Config = {
         md: '0.5rem',
         sm: '0.25rem',
       },
+      minHeight: { 13: '3.25rem' },
       keyframes: {
         grow: { from: { transform: 'scaleY(0)' } },
+        tick: { from: { opacity: '0' } },
         rise: { from: { opacity: '0', transform: 'translateY(14px)' } },
-        heat: { '0%, 100%': { backgroundColor: '#54409c' }, '50%': { backgroundColor: '#ff5a26' } },
+        pulsebar: { '0%, 100%': { opacity: '0.3' }, '50%': { opacity: '1' } },
+        drift: { from: { transform: 'translateX(-3%)' }, to: { transform: 'translateX(3%)' } },
         sweep: { from: { transform: 'translateX(-100%)' }, to: { transform: 'translateX(420%)' } },
       },
       animation: {
         grow: 'grow 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards',
+        tick: 'tick 0.4s ease backwards',
         rise: 'rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards',
-        heat: 'heat 1.3s ease-in-out infinite',
+        pulsebar: 'pulsebar 1.3s ease-in-out infinite',
+        drift: 'drift 28s ease-in-out infinite alternate',
         sweep: 'sweep 1.6s ease-in-out infinite',
       },
     },

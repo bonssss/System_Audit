@@ -3,100 +3,118 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Pause, Play } from 'lucide-react';
-import { HeatField, HotSpot } from '@/components/heat/HeatField';
-import { Brand } from '@/components/layout/Brand';
-import { LandingNavActions, LandingStartLink } from './LandingActions';
+import { secondaryButton } from '@/lib/ui';
+import { cn } from '@/lib/utils';
+import { SkyLabel, Words } from './Appear';
+import { StartLink } from './LandingActions';
+import { FixCard, ProblemsCard, ScoreCard } from './SampleCards';
 
-// The same five problems as in the example report further down
-const SPOTS: HotSpot[] = [
-  { title: 'Open to SQL injection', place: 'src/orders.ts:42', x: 0.48, z: -0.5, heat: 1.1 },
-  { title: 'Open to command injection', place: 'src/thumbnails.ts:18', x: -0.2, z: -0.28, heat: 1 },
-  { title: 'Query inside a loop', place: 'src/invoices.ts:27', x: 0.84, z: 0.15, heat: 0.78 },
-  { title: 'Risky lodash version', place: 'package.json', x: -0.8, z: -0.6, heat: 0.75 },
-  { title: 'No fixed image version', place: 'Dockerfile:1', x: 0.56, z: 0.72, heat: 0.55 },
-];
-
-const between = (v: number, from: number, to: number) => Math.min(1, Math.max(0, (v - from) / (to - from)));
+const cloudBank = 'absolute left-1/2 max-w-none pointer-events-none select-none';
 
 export function LandingHero() {
   const section = useRef<HTMLElement>(null);
-  const intro = useRef<HTMLDivElement>(null);
-  const calm = useRef<HTMLParagraphElement>(null);
-  const hot = useRef<HTMLParagraphElement>(null);
-  const progress = useRef(0);
   const [isPaused, setIsPaused] = useState(false);
 
+  // --x and --y follow the pointer from -1 to 1, --s goes from 0 to 1 as the sky scrolls away
   useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const show = (el: HTMLElement | null, amount: number, move: number) => {
-      if (!el) return;
-      el.style.opacity = String(amount);
-      el.style.transform = `translateY(${move}px)`;
-      el.style.visibility = amount === 0 ? 'hidden' : 'visible';
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || isPaused) return;
+    const el = section.current!;
+    let frame = 0;
+    const now = { x: 0, y: 0 };
+    const goal = { x: 0, y: 0 };
+    const step = () => {
+      now.x += (goal.x - now.x) * 0.07;
+      now.y += (goal.y - now.y) * 0.07;
+      el.style.setProperty('--x', now.x.toFixed(3));
+      el.style.setProperty('--y', now.y.toFixed(3));
+      frame = Math.abs(goal.x - now.x) + Math.abs(goal.y - now.y) > 0.004 ? requestAnimationFrame(step) : 0;
     };
-    const update = () => {
-      const box = section.current!.getBoundingClientRect();
-      const p = between(-box.top, 0, box.height - window.innerHeight);
-      progress.current = p;
-      const gone = between(p, 0.06, 0.24);
-      show(intro.current, 1 - gone, gone * -80);
-      show(calm.current, between(p, 0.28, 0.38) - between(p, 0.54, 0.62), (1 - between(p, 0.28, 0.38)) * 50);
-      show(hot.current, between(p, 0.66, 0.76), (1 - between(p, 0.66, 0.76)) * 50);
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return;
+      goal.x = (e.clientX / window.innerWidth) * 2 - 1;
+      goal.y = (e.clientY / window.innerHeight) * 2 - 1;
+      if (!frame) frame = requestAnimationFrame(step);
     };
-    update();
-    window.addEventListener('scroll', update, { passive: true });
-    window.addEventListener('resize', update);
+    const onScroll = () => {
+      const box = el.getBoundingClientRect();
+      if (box.bottom > 0) el.style.setProperty('--s', Math.min(1, Math.max(0, -box.top / box.height)).toFixed(4));
+    };
+    onScroll();
+    el.addEventListener('pointermove', onMove);
+    window.addEventListener('scroll', onScroll, { passive: true });
     return () => {
-      window.removeEventListener('scroll', update);
-      window.removeEventListener('resize', update);
+      cancelAnimationFrame(frame);
+      el.removeEventListener('pointermove', onMove);
+      window.removeEventListener('scroll', onScroll);
     };
-  }, []);
+  }, [isPaused]);
 
-  const caption =
-    'invisible motion-reduce:hidden absolute inset-x-4 sm:inset-x-10 bottom-[7svh] font-display max-w-[7.5em] text-[clamp(2.5rem,min(7.4vw,14svh),7.5rem)] leading-[0.92] text-balance';
+  const togglePause = () => {
+    section.current!.closest<HTMLElement>('[data-landing]')!.dataset.paused = String(!isPaused);
+    setIsPaused(!isPaused);
+  };
 
   return (
-    <section ref={section} className="relative h-[340svh] motion-reduce:h-auto">
-      <div className="sticky motion-reduce:relative top-0 h-svh min-h-[640px] overflow-hidden">
-        <HeatField spots={SPOTS} showLabels progress={progress} isPaused={isPaused} />
+    <section ref={section} className="relative m-3 h-[max(calc(100svh_+_9rem),58rem)] rounded-[2rem] sky text-white overflow-hidden [--s:0] [--x:0] [--y:0]">
+      <img
+        src="/sky/cloud.webp"
+        alt=""
+        className="absolute max-md:hidden top-[7%] -left-[5%] w-[19vw] opacity-80 [translate:calc(var(--x)*-14px)_calc(var(--s)*220px)] animate-drift"
+      />
+      <img
+        src="/sky/cloud.webp"
+        alt=""
+        className="absolute max-md:hidden top-[27%] -right-[6%] w-[25vw] opacity-90 [translate:calc(var(--x)*-26px)_calc(var(--s)*140px)] animate-drift [animation-direction:alternate-reverse]"
+      />
+      <img
+        src="/sky/clouds.webp"
+        alt=""
+        className={cn(cloudBank, 'bottom-0 w-[max(116%,1300px)] -ml-[max(58%,650px)] [translate:calc(var(--x)*-12px)_calc(var(--s)*110px)] animate-drift')}
+      />
 
-        <header className="relative z-10 px-4 sm:px-10 py-4 flex items-center justify-between gap-4">
-          <Link href="/">
-            <Brand />
+      <div className="relative px-4 pt-28 sm:pt-32 text-center">
+        <SkyLabel onSky>Checks your code before you ship</SkyLabel>
+        <h1 className="drop-now mt-6 max-w-4xl mx-auto font-display text-[clamp(3.5rem,8vw,7rem)] leading-[0.98] text-balance">
+          <Words text="Ship with a *clear* head" />
+        </h1>
+        <p className="mt-6 max-w-xl mx-auto text-lg sm:text-xl text-pretty">
+          Scan a GitHub repo or a .zip. You get a short list of what to fix, worst first, and how to fix it.
+        </p>
+        <div className="mt-8 flex flex-wrap justify-center gap-3">
+          <StartLink className="min-h-13 px-7 text-lg" />
+          <Link href="#example" className={cn(secondaryButton, 'min-h-13 px-7 text-lg border-transparent bg-white')}>
+            See an example
           </Link>
-          <LandingNavActions />
-        </header>
-
-        <div ref={intro} className="relative z-10 px-4 sm:px-10 pt-[3svh] sm:pt-[4svh]">
-          <h1 className="font-display text-[clamp(3rem,min(8.8vw,15.5svh),9rem)] leading-[0.92]">
-            <span className="block heat-line [--w:70%]">See where </span>
-            <span className="block heat-line [--w:95%] [animation-delay:120ms]">your code </span>
-            <span className="block heat-line [--w:135%] [animation-delay:240ms]">runs hot.</span>
-          </h1>
-          <div className="mt-6 sm:mt-8 max-w-md space-y-6">
-            <p className="text-lg sm:text-xl leading-snug bg-[#0f0818]/80 shadow-[0_0_28px_22px_rgba(15,8,24,0.8)]">
-              Scan a GitHub repo or a .zip. You get the few things worth fixing before you ship, worst first, and how to fix each one.
-            </p>
-            <LandingStartLink />
-          </div>
         </div>
-
-        <p ref={calm} className={caption}>
-          Most of it is fine.
-        </p>
-        <p ref={hot} className={caption}>
-          These five spots aren&apos;t.
-        </p>
-
-        <button
-          type="button"
-          onClick={() => setIsPaused(!isPaused)}
-          aria-label={isPaused ? 'Play the animation' : 'Pause the animation'}
-          className="motion-reduce:hidden absolute z-10 right-3 sm:right-9 bottom-4 w-11 h-11 flex items-center justify-center rounded-lg text-white/80 hover:text-white hover:bg-white/10"
-        >
-          {isPaused ? <Play aria-hidden className="w-5 h-5" /> : <Pause aria-hidden className="w-5 h-5" />}
-        </button>
       </div>
+
+      <div className="absolute inset-x-0 bottom-20 h-80 [translate:0_calc(var(--s)*-90px)]">
+        <div className="absolute left-1/2 bottom-0 -ml-[30.5rem] [translate:calc(var(--x)*14px)_calc(var(--y)*10px)]">
+          <ProblemsCard className="w-80 [rotate:calc(-9deg_-_var(--s)*14deg)] animate-rise [animation-duration:1.1s] [animation-delay:650ms] max-sm:hidden" />
+        </div>
+        <div className="absolute left-1/2 bottom-0 ml-[10.5rem] [translate:calc(var(--x)*14px)_calc(var(--y)*10px)]">
+          <FixCard className="w-80 [rotate:calc(9deg_+_var(--s)*14deg)] animate-rise [animation-duration:1.1s] [animation-delay:800ms] max-sm:hidden" />
+        </div>
+        <div className="absolute left-1/2 bottom-4 -ml-40 sm:-ml-44 [translate:calc(var(--x)*26px)_calc(var(--y)*18px)]">
+          <ScoreCard className="w-80 sm:w-[22rem] bg-white animate-rise [animation-duration:1.1s] [animation-delay:450ms]" />
+        </div>
+      </div>
+
+      {/* In front of the cards, so that they rise out of the clouds */}
+      <img
+        src="/sky/clouds.webp"
+        alt=""
+        className={cn(cloudBank, 'w-[max(150%,1700px)] -ml-[max(75%,850px)] top-[calc(100%_-_11rem)] -scale-x-100 [translate:calc(var(--x)*30px)_calc(var(--s)*-60px)]')}
+      />
+
+      <button
+        type="button"
+        onClick={togglePause}
+        aria-label={isPaused ? 'Play the animation' : 'Pause the animation'}
+        className="motion-reduce:hidden absolute right-4 bottom-4 w-11 h-11 flex items-center justify-center rounded-full bg-white text-[#131313] hover:bg-[#e9edf2] transition-colors"
+      >
+        {isPaused ? <Play aria-hidden className="w-5 h-5" /> : <Pause aria-hidden className="w-5 h-5" />}
+      </button>
     </section>
   );
 }

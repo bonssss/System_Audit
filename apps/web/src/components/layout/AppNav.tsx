@@ -23,13 +23,13 @@ export function AppNav() {
   if (['/', '/login', '/register'].includes(pathname)) return null;
 
   return (
-    <header className="sticky top-0 z-30 bg-surface border-b border-border">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-2 flex flex-wrap items-center gap-x-6 gap-y-1">
+    <header className="sticky top-0 z-30 bg-background/90 backdrop-blur-md">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center gap-x-6 gap-y-1">
         <Link href={user ? '/dashboard' : '/'} className="text-foreground">
           <Brand />
         </Link>
         {/* Moves to a row of its own on phones, so no menu button is needed */}
-        <nav aria-label="Main" className="order-last sm:order-none basis-full sm:basis-auto flex-1 flex -mx-2 sm:mx-0">
+        <nav aria-label="Main" className="order-last sm:order-none basis-full sm:basis-auto flex-1 flex -mx-1 sm:mx-0">
           {LINKS.map(({ label, href, also }) => {
             const active = [href, ...also].some((prefix) => pathname.startsWith(prefix));
             return (
@@ -38,8 +38,8 @@ export function AppNav() {
                 href={href}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'min-h-11 px-2.5 sm:px-3 flex items-center rounded-lg text-sm font-medium whitespace-nowrap transition-colors',
-                  active ? 'text-foreground font-semibold bg-surface-hover' : 'text-muted-foreground hover:text-foreground'
+                  'min-h-11 px-3 sm:px-4 flex items-center rounded-full text-sm font-medium whitespace-nowrap transition-colors',
+                  active ? 'bg-primary text-primary-foreground font-semibold' : 'text-muted-foreground hover:text-foreground'
                 )}
               >
                 {label}
@@ -55,7 +55,7 @@ export function AppNav() {
               onClick={logout}
               aria-label="Sign out"
               title="Sign out"
-              className="w-11 h-11 flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-surface-hover transition-colors"
+              className="w-11 h-11 flex items-center justify-center rounded-full text-muted-foreground hover:text-foreground hover:bg-surface-hover transition-colors"
             >
               <LogOut aria-hidden className="w-5 h-5" />
             </button>

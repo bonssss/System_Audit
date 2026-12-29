@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { FileArchive, X } from 'lucide-react';
-import { ScanSweep } from '@/components/heat/ScanSweep';
+import { ScanSweep } from '@/components/scanner/ScanSweep';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { field, primaryButton, secondaryButton } from '@/lib/ui';
@@ -77,11 +77,11 @@ export function NewScanDialog({ isOpen, onClose, projectId }: NewScanDialogProps
         if (isScanning) e.preventDefault();
       }}
       onClose={onClose}
-      className="m-auto w-[calc(100%-2rem)] max-w-lg p-0 rounded-2xl border border-border bg-surface text-foreground shadow-2xl backdrop:bg-black/60"
+      className="m-auto w-[calc(100%-2rem)] max-w-lg p-0 rounded-3xl border border-border bg-background text-foreground shadow-2xl backdrop:bg-black/60"
     >
       <form onSubmit={startScan} className="p-5 sm:p-7 space-y-5">
         <div className="flex items-center justify-between gap-4">
-          <h2 id="new-scan-title" className="text-2xl font-bold tracking-tight">
+          <h2 id="new-scan-title" className="font-display text-4xl leading-none">
             {projectId ? 'Scan this project again' : 'Scan a project'}
           </h2>
           <button
@@ -89,7 +89,7 @@ export function NewScanDialog({ isOpen, onClose, projectId }: NewScanDialogProps
             onClick={onClose}
             disabled={isScanning}
             aria-label="Close"
-            className="w-11 h-11 -mr-2 flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-surface-hover disabled:opacity-50"
+            className="w-11 h-11 -mr-2 flex items-center justify-center rounded-full text-muted-foreground hover:text-foreground hover:bg-surface-hover disabled:opacity-50"
           >
             <X aria-hidden className="w-5 h-5" />
           </button>

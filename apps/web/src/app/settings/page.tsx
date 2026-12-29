@@ -22,7 +22,7 @@ export default function SettingsPage() {
       <h1 className={pageTitle}>Settings</h1>
 
       <fieldset>
-        <legend className="mb-3 text-xl font-bold text-foreground">Appearance</legend>
+        <legend className="mb-3 font-display text-3xl text-foreground">Appearance</legend>
         <div className="grid sm:grid-cols-3 gap-3">
           {THEMES.map(({ id, label, icon: Icon }) => (
             <label
@@ -43,7 +43,7 @@ export default function SettingsPage() {
 
       {user && (
         <section>
-          <h2 className="mb-3 text-xl font-bold text-foreground">Account</h2>
+          <h2 className="mb-3 font-display text-3xl leading-tight text-foreground">Account</h2>
           <div className={cn(panel, 'p-5 flex flex-wrap items-center justify-between gap-4')}>
             <div className="min-w-0">
               <p className="text-base font-semibold text-foreground break-words">{user.name}</p>

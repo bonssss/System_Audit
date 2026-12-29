@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ChevronRight, Plus } from 'lucide-react';
 import { ErrorNote, Loading } from '@/components/layout/Status';
-import { HeatStrip } from '@/components/heat/HeatStrip';
+import { RiskBars } from '@/components/scanner/RiskBars';
 import { GradeTile } from '@/components/scanner/GradeTile';
 import { NewScanDialog } from '@/components/scanner/NewScanDialog';
 import { api } from '@/lib/api';
@@ -126,7 +126,7 @@ export default function DashboardPage() {
                       <span className={cn('block text-base', className)}>{text}</span>
                     </span>
                     {isCompleted && (
-                      <HeatStrip
+                      <RiskBars
                         max={32}
                         counts={{
                           CRITICAL: p.criticalIssuesCount,

@@ -36,7 +36,7 @@ export default function ChecksPage() {
       {shown.length === 0 && <p className="text-base text-muted-foreground">No checks match.</p>}
       {shown.map((area) => (
         <section key={area.title} className="space-y-3">
-          <h2 className="text-xl font-bold text-foreground">{area.title}</h2>
+          <h2 className="font-display text-3xl leading-tight text-foreground">{area.title}</h2>
           <div className={cn(panel, 'overflow-hidden divide-y divide-border')}>
             {area.checks.map((c) => (
               <details key={c.id} className="group">

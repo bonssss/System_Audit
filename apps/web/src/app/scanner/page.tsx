@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { ScanIssue } from '@ai-scanner/shared';
-import { ScanSweep } from '@/components/heat/ScanSweep';
+import { ScanSweep } from '@/components/scanner/ScanSweep';
 import { ErrorNote } from '@/components/layout/Status';
 import { FindingsList } from '@/components/scanner/FindingsList';
 import { api } from '@/lib/api';
@@ -102,7 +102,7 @@ export default function QuickCheckPage() {
 
       <div aria-live="polite">
         {result && (
-          <h2 className="mb-6 text-2xl sm:text-3xl font-bold tracking-tight text-foreground text-balance">{scanHeadline(result.issues)}</h2>
+          <h2 className="mb-6 font-display text-4xl sm:text-5xl leading-none text-foreground text-balance">{scanHeadline(result.issues)}</h2>
         )}
       </div>
       {result && <FindingsList key={result.scanId} issues={result.issues} onStatusChange={changeStatus} />}

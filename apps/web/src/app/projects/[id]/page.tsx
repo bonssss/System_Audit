@@ -63,7 +63,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
       {actionError && <ErrorNote>{actionError}</ErrorNote>}
 
       <section className="space-y-3">
-        <h2 className="text-xl font-bold text-foreground">Scans</h2>
+        <h2 className="font-display text-3xl leading-tight text-foreground">Scans</h2>
         {project.scans.length === 0 ? (
           <p className={cn(panel, 'p-8 text-base text-muted-foreground')}>No scans yet.</p>
         ) : (
@@ -89,7 +89,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
                       {isCompleted && (
                         <span className="flex items-center gap-3 text-base text-foreground">
                           <span aria-hidden className="flex-1 h-2 rounded-full bg-secondary overflow-hidden">
-                            <span className="block h-full rounded-full bg-[#7d5cc4]" style={{ width: `${scan.overallScore}%` }} />
+                            <span className="block h-full rounded-full bg-brand" style={{ width: `${scan.overallScore}%` }} />
                           </span>
                           <span className="w-8 text-right font-semibold">
                             {scan.overallScore}
@@ -117,7 +117,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
               type="button"
               onClick={deleteProject}
               disabled={isDeleting}
-              className="min-h-11 px-4 rounded-lg bg-rose-700 text-white text-sm font-semibold hover:bg-rose-800 disabled:opacity-50 transition-colors"
+              className="min-h-11 px-5 rounded-full bg-rose-700 text-white text-sm font-semibold hover:bg-rose-800 disabled:opacity-50 transition-colors"
             >
               {isDeleting ? 'Deleting...' : 'Delete project'}
             </button>
