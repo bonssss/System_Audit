@@ -8,7 +8,7 @@ A test keeps this list complete: `npm test` fails when a check is added to the a
 
 | Check | Risk | Looks for |
 | :--- | :--- | :--- |
-| `SEC-SQLI-001` | Critical, High | SQL text joined with variables, and raw queries such as `$queryRawUnsafe` |
+| `SEC-SQLI-001` | Critical, High | SQL text joined with variables, also over several lines (critical). Joined only with a table name (high), and raw queries such as `$queryRawUnsafe` |
 | `SEC-XSS-001` | High | `dangerouslySetInnerHTML`, `innerHTML =` and `v-html` |
 | `SEC-SECRET-001` | Critical, High | AWS, Stripe, GitHub and Slack keys, private keys, database addresses with passwords, JWTs, passwords in code, and secrets in `.env` files |
 | `SEC-CMDI-001` | Critical | Shell calls such as `execSync(` and `os.system(`, and `eval(` |

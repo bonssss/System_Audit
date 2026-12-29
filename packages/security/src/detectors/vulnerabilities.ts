@@ -1,4 +1,5 @@
 import { ScanIssue, Severity, SourceText } from '@ai-scanner/shared';
+import { findSqlFromVariables } from './sql';
 
 interface VulnRule {
   id: string;
@@ -8,37 +9,11 @@ interface VulnRule {
   cwe: string;
   owaspCategory: string;
   description: string;
-  /** Either a pattern or a function decides whether a line matches */
+  /** The rule without one is for SQL, which can be spread over several lines */
   pattern?: RegExp;
-  matches?: (line: string, isCode: (column: number) => boolean) => boolean;
   /** The pattern can start inside a string, such as the name of a header */
   startsInText?: boolean;
   applicableExtensions: string[];
-}
-
-const SQL_STATEMENT =
-  /\b(?:SELECT\s|select\s|(?:INSERT\s+INTO|insert\s+into|UPDATE\s+\S+\s+SET|update\s+\S+\s+set|DELETE\s+FROM|delete\s+from|(?:DROP|ALTER)\s+(?:TABLE|DATABASE|INDEX|VIEW)|(?:drop|alter)\s+(?:table|database|index|view))\b)/;
-const INTERPOLATION = /\+\s*[a-zA-Z_$]|\$\{[a-zA-Z_$]|\.format\(|%\s*\(?[a-zA-Z_$]/g;
-const FORMAT_CALL = /\b(?:s?printf|String\.format|fmt\.Sprintf)\s*\(/gi;
-// These tags bind values as parameters instead of inserting them into the text
-const PARAMETERIZED_TAG = /(?:\$queryRaw|\$executeRaw|\bsql)(?:<[^`]*>)?`/;
-
-/**
- * Needs a whole SQL phrase in one case, so UI text such as `Delete ${name}?` does not match.
- * Separate searches rather than one regex, which would backtrack badly on long lines.
- */
-function buildsSqlFromVariables(line: string, isCode: (column: number) => boolean): boolean {
-  const start = line.search(SQL_STATEMENT);
-  if (start === -1 || PARAMETERIZED_TAG.test(line)) return false;
-  const sql = line.slice(start);
-  if (sql.startsWith('SELECT') && !/\bFROM\b/.test(sql)) return false;
-  if (sql.startsWith('select') && !/\bfrom\b/.test(sql)) return false;
-  // The variable has to be added by code: "... + id" inside a string is only an example
-  for (const match of sql.matchAll(INTERPOLATION)) if (isCode(start + match.index)) return true;
-  // Sprintf("... %s", id) has its placeholder in the text
-  if (!/%[a-z]/i.test(sql)) return false;
-  for (const match of line.slice(0, start).matchAll(FORMAT_CALL)) if (isCode(match.index)) return true;
-  return false;
 }
 
 // Rules list '.js' and '.ts'; these variants contain the same code
@@ -51,6 +26,8 @@ const EXTENSION_ALIASES: Record<string, string> = {
   '.cts': '.ts',
 };
 
+const MAX_SNIPPET_LINES = 10;
+
 const VULN_RULES: VulnRule[] = [
   // --- SQL INJECTION ---
   {
@@ -61,7 +38,6 @@ const VULN_RULES: VulnRule[] = [
     cwe: 'CWE-89',
     owaspCategory: 'A03:2021-Injection',
     description: 'Dynamic SQL query constructed using string concatenation or template literal with unescaped variables.',
-    matches: buildsSqlFromVariables,
     applicableExtensions: ['.ts', '.js', '.py', '.java', '.php', '.cs', '.go', '.rb'],
   },
   {
@@ -72,7 +48,7 @@ const VULN_RULES: VulnRule[] = [
     cwe: 'CWE-89',
     owaspCategory: 'A03:2021-Injection',
     description: 'Raw SQL executed through ORM/query builder ($queryRawUnsafe, rawQuery, raw()) with dynamic user input.',
-    pattern: /\b(\$queryRawUnsafe|rawQuery|sequelize\.query\s*\([^,)]+\+|\.raw\s*\([^,)]+\+)/,
+    pattern: /(\$queryRawUnsafe\b|\brawQuery\s*\(|\bsequelize\.query\s*\([^,)]+\+|\.raw\s*\([^,)]+\+)/,
     applicableExtensions: ['.ts', '.js', '.py', '.php'],
   },
 
@@ -234,6 +210,8 @@ export function detectVulnerabilities(content: string, filePath: string): ScanIs
   let source: SourceText | undefined;
   const getSource = () => (source ??= new SourceText(content, filePath));
 
+  let sqlFindings: ReturnType<typeof findSqlFromVariables> | undefined;
+
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const lineNum = i + 1;
@@ -243,9 +221,11 @@ export function detectVulnerabilities(content: string, filePath: string): ScanIs
         continue;
       }
 
-      const isMatch = rule.matches
-        ? rule.matches(line, (column) => getSource().isCode(i, column))
-        : rule.pattern!.test(line) && (rule.startsInText ? !getSource().isComment(i, line.search(rule.pattern!)) : getSource().matchesCode(i, line, rule.pattern!));
+      const { pattern } = rule;
+      const sql = pattern ? undefined : (sqlFindings ??= findSqlFromVariables(content, lines, filePath, getSource)).get(i);
+      const isMatch = pattern
+        ? pattern.test(line) && (rule.startsInText ? !getSource().isComment(i, line.search(pattern)) : getSource().matchesCode(i, line, pattern))
+        : sql !== undefined;
       if (isMatch) {
         issues.push({
           id: `sec-${rule.id}-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
@@ -253,14 +233,14 @@ export function detectVulnerabilities(content: string, filePath: string): ScanIs
           title: rule.title,
           description: rule.description,
           category: 'SECURITY',
-          severity: rule.severity,
+          severity: sql?.severity ?? rule.severity,
           cwe: rule.cwe,
           owaspCategory: rule.owaspCategory,
           location: {
             filePath,
             startLine: lineNum,
-            endLine: lineNum,
-            snippet: line.trim(),
+            endLine: (sql?.endLine ?? i) + 1,
+            snippet: sql ? lines.slice(i, Math.min(sql.endLine, i + MAX_SNIPPET_LINES - 1) + 1).join('\n').trim() : line.trim(),
           },
           status: 'OPEN',
           createdAt: new Date().toISOString(),

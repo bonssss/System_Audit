@@ -23,6 +23,27 @@ export class SourceText {
     this.kinds = this.isKnown ? classify(content, path) : new Uint8Array(content.length);
   }
 
+  offsetOf(lineIndex: number, column: number): number {
+    return this.starts[lineIndex] + column;
+  }
+
+  /** Index of the line that contains this position */
+  lineAt(offset: number): number {
+    let low = 0;
+    let high = this.starts.length - 1;
+    while (low < high) {
+      const middle = Math.ceil((low + high) / 2);
+      if (this.starts[middle] <= offset) low = middle;
+      else high = middle - 1;
+    }
+    return low;
+  }
+
+  kindAt(offset: number): 'code' | 'text' | 'comment' {
+    const kind = this.kinds[offset];
+    return kind === TEXT ? 'text' : kind === COMMENT ? 'comment' : 'code';
+  }
+
   isCode(lineIndex: number, column: number): boolean {
     return this.kinds[this.starts[lineIndex] + column] === CODE;
   }
