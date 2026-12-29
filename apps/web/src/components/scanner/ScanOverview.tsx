@@ -2,6 +2,8 @@
 
 import React from 'react';
 import { ArchitectureAnalysis, LanguageStat, ProjectMetrics, Scores } from '@ai-scanner/shared';
+import { panel, secondaryButton } from '@/lib/ui';
+import { cn } from '@/lib/utils';
 import { ArchitectureGraph } from './ArchitectureGraph';
 
 interface ScanOverviewProps {
@@ -39,7 +41,7 @@ export function ScanOverview({ scores, hasCritical, statistics, languages, archi
 
   return (
     <div className="space-y-6">
-      <section className="bg-surface border border-border rounded-2xl p-5 sm:p-7 grid md:grid-cols-[2fr_3fr] gap-8 md:gap-14">
+      <section className={cn(panel, 'p-5 sm:p-7 grid md:grid-cols-[2fr_3fr] gap-8 md:gap-14')}>
         <div className="min-w-0">
           <h3 className="mb-3 text-xl font-bold text-foreground">
             Grade {scores.grade}, {scores.overall} out of 100
@@ -77,8 +79,8 @@ export function ScanOverview({ scores, hasCritical, statistics, languages, archi
       </section>
 
       {architecture && (
-        <details className="group">
-          <summary className="min-h-11 inline-flex items-center px-4 rounded-lg border border-border bg-surface text-sm font-semibold text-foreground cursor-pointer hover:bg-surface-hover">
+        <details>
+          <summary className={cn(secondaryButton, 'cursor-pointer')}>
             How the files import each other
           </summary>
           <div className="mt-4">

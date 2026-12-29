@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { ScanIssue, SEVERITIES, Severity } from '@ai-scanner/shared';
 import { describeFinding, describeLocation, isOpenFinding } from '@/lib/finding-text';
+import { field, panel, primaryButton, secondaryButton } from '@/lib/ui';
 import { cn, getSeverityColor } from '@/lib/utils';
 
 const PAGE_SIZE = 50;
@@ -22,17 +23,15 @@ const GROUPS = [
   { id: 'done', title: 'Dealt with', hint: 'Fixed or not a problem', has: (i: ScanIssue) => !isOpenFinding(i) },
 ];
 
-const button = 'min-h-11 px-4 rounded-lg text-sm font-semibold transition-colors disabled:opacity-50';
-const secondaryButton = `${button} border border-border text-foreground hover:bg-surface-hover`;
-
 interface FindingsListProps {
   /** Most severe first */
   issues: ScanIssue[];
   /** Saves the status and resolves to whether that worked */
   onStatusChange: (issueId: string, status: ScanIssue['status']) => Promise<boolean>;
+  showFilters?: boolean;
 }
 
-export function FindingsList({ issues, onStatusChange }: FindingsListProps) {
+export function FindingsList({ issues, onStatusChange, showFilters = true }: FindingsListProps) {
   const [severity, setSeverity] = useState<Severity | 'ALL'>('ALL');
   const [query, setQuery] = useState('');
   const [openId, setOpenId] = useState(() => issues.find(isOpenFinding)?.id ?? '');
@@ -68,7 +67,7 @@ export function FindingsList({ issues, onStatusChange }: FindingsListProps) {
 
   if (issues.length === 0) {
     return (
-      <p className="clean-card p-8 text-center text-base text-muted-foreground">
+      <p className={cn(panel, 'p-8 text-center text-base text-muted-foreground')}>
         The scanner found nothing to report. It can miss problems, so keep reviewing and testing your code.
       </p>
     );
@@ -76,7 +75,8 @@ export function FindingsList({ issues, onStatusChange }: FindingsListProps) {
 
   return (
     <div className="space-y-7">
-      <div className="flex flex-wrap items-center gap-2">
+      {showFilters && (
+        <div className="flex flex-wrap items-center gap-2">
         {(['ALL', ...SEVERITIES] as const).map((level) => {
           const count = level === 'ALL' ? open.length : open.filter((i) => i.severity === level).length;
           if (level !== 'ALL' && level !== severity && !issues.some((i) => i.severity === level)) return null;
@@ -105,12 +105,13 @@ export function FindingsList({ issues, onStatusChange }: FindingsListProps) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search by problem or file"
-          className="flex-1 basis-56 min-w-0 min-h-11 px-3.5 rounded-lg border border-border bg-surface text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-foreground"
+          className={cn(field, 'w-auto flex-1 basis-56')}
         />
       </div>
+      )}
 
       {matching.length === 0 && (
-        <p className="clean-card p-8 text-center text-base text-muted-foreground">
+        <p className={cn(panel, 'p-8 text-center text-base text-muted-foreground')}>
           No findings match. Try another word or choose All.
         </p>
       )}
@@ -126,7 +127,7 @@ export function FindingsList({ issues, onStatusChange }: FindingsListProps) {
               <h3 className="text-xl font-bold text-foreground">{group.title}</h3>
               <span className="text-sm text-muted-foreground">{group.hint}</span>
             </div>
-            <div className="bg-surface border border-border rounded-2xl overflow-hidden divide-y divide-border">
+            <div className={cn(panel, 'overflow-hidden divide-y divide-border')}>
               {items.slice(0, limit).map((issue) => (
                 <Finding
                   key={issue.id}
@@ -214,7 +215,7 @@ function Finding({ issue, isExpanded, isSaving, onToggle, onStatus }: FindingPro
           {(issue.location.snippet || text.example) && (
             <div className="border border-border rounded-xl overflow-hidden divide-y divide-border">
               {issue.location.snippet && <CodeLine label="Your code" code={issue.location.snippet} className="bg-rose-500/5" />}
-              {text.example && <CodeLine label="Example of a fix" code={text.example} className="bg-sky-500/5" />}
+              {text.example && <CodeLine label="Example of a fix" code={text.example} className="bg-primary/5" />}
             </div>
           )}
 
@@ -225,7 +226,7 @@ function Finding({ issue, isExpanded, isSaving, onToggle, onStatus }: FindingPro
                   type="button"
                   disabled={isSaving}
                   onClick={() => onStatus('RESOLVED')}
-                  className={`${button} bg-foreground text-background hover:opacity-90`}
+                  className={primaryButton}
                 >
                   Mark as fixed
                 </button>

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { ScanProgress } from '@ai-scanner/shared';
-import { Cpu, CheckCircle2 } from 'lucide-react';
+import { panel } from '@/lib/ui';
 
 interface ScanProgressBarProps {
   scanId: string;
@@ -45,33 +45,13 @@ export function ScanProgressBar({ scanId, onComplete }: ScanProgressBarProps) {
   if (!progress) return null;
 
   return (
-    <div className="bg-surface border border-border rounded-2xl p-5 shadow-lg space-y-3 animate-in fade-in transition-colors">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-muted text-foreground flex items-center justify-center border border-border">
-            <Cpu className="w-4 h-4 animate-spin" />
-          </div>
-          <div>
-            <div className="text-xs font-bold text-foreground flex items-center gap-2">
-              <span>{progress.stepName}</span>
-              <span className="text-[10px] bg-muted text-foreground px-1.5 py-0.5 rounded border border-border">
-                Stage {progress.currentStep} / {progress.totalSteps}
-              </span>
-            </div>
-            <p className="text-[11px] text-muted-foreground">{progress.message}</p>
-          </div>
-        </div>
-
-        <div className="text-right">
-          <span className="text-base font-black text-foreground">{progress.percent}%</span>
-        </div>
+    <div role="status" className={`${panel} p-5 space-y-3`}>
+      <div className="flex items-baseline justify-between gap-4 text-base text-foreground">
+        <span className="font-semibold">{progress.stepName}</span>
+        <strong>{progress.percent}%</strong>
       </div>
-
-      <div className="w-full bg-muted h-2 rounded-full overflow-hidden border border-border">
-        <div
-          className="bg-foreground h-full rounded-full transition-all duration-300 ease-out"
-          style={{ width: `${progress.percent}%` }}
-        />
+      <div className="h-2 rounded-full bg-secondary overflow-hidden">
+        <div className="h-full rounded-full bg-primary transition-all duration-300" style={{ width: `${progress.percent}%` }} />
       </div>
     </div>
   );

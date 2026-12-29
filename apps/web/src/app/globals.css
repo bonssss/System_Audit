@@ -4,6 +4,33 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+  /* Without this, borders that name no colour fall back to a light grey in dark mode */
+  *,
+  ::before,
+  ::after {
+    border-color: var(--border);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
 html {
   scroll-behavior: smooth;
 }
@@ -17,13 +44,13 @@ html {
   --card-foreground: #09090b;
   --popover: #ffffff;
   --popover-foreground: #09090b;
-  --primary: #09090b;
+  --primary: #2447f0;
   --primary-foreground: #ffffff;
-  --primary-hover: #27272a;
+  --primary-hover: #1a36c4;
   --secondary: #f4f4f5;
   --secondary-foreground: #09090b;
   --muted: #f4f4f5;
-  --muted-foreground: #71717a;
+  --muted-foreground: #5b5b64;
   --accent: #f4f4f5;
   --accent-foreground: #09090b;
   --destructive: #dc2626;
@@ -31,7 +58,7 @@ html {
   --border: #e4e4e7;
   --border-subtle: #f4f4f5;
   --input: #e4e4e7;
-  --ring: #18181b;
+  --ring: #2447f0;
 
   --bg: #fafafa;
   --text-primary: #09090b;
@@ -48,9 +75,9 @@ html {
   --card-foreground: #fafafa;
   --popover: #121215;
   --popover-foreground: #fafafa;
-  --primary: #fafafa;
-  --primary-foreground: #09090b;
-  --primary-hover: #e4e4e7;
+  --primary: #3d5cf5;
+  --primary-foreground: #ffffff;
+  --primary-hover: #5a75ff;
   --secondary: #27272a;
   --secondary-foreground: #fafafa;
   --muted: #18181b;
@@ -62,7 +89,7 @@ html {
   --border: #27272a;
   --border-subtle: #1c1c21;
   --input: #27272a;
-  --ring: #fafafa;
+  --ring: #8ea2ff;
 
   --bg: #09090b;
   --text-primary: #fafafa;
@@ -76,18 +103,6 @@ body {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   min-height: 100vh;
   transition: background-color 0.2s ease, color 0.2s ease;
-}
-
-/* Crisp Clean Solid Card */
-.clean-card {
-  background-color: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  transition: border-color 0.15s ease, background-color 0.2s ease, box-shadow 0.15s ease;
-}
-
-.clean-card:hover {
-  border-color: var(--muted-foreground);
 }
 
 /* Custom Scrollbars */

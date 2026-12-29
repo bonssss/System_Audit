@@ -169,7 +169,7 @@ const TEXT: Record<string, (f: Finding) => FindingText> = {
     fix: 'Add an index on the field.',
   }),
   'ARCH-CIRCULAR-001': (f) => ({
-    title: `Files import each other in a circle: ${afterColon(f.title).replace(/ ➔ /g, ' → ')}`.replace(/: $/, ''),
+    title: ['Files import each other in a circle', afterColon(f.title).replace(/ ➔ /g, ' → ')].filter(Boolean).join(': '),
     why: 'One of the files can load before the other is ready, which causes confusing “undefined” errors.',
     fix: 'Move the code they share into a separate file that both can import.',
   }),
@@ -265,6 +265,31 @@ const TEXT: Record<string, (f: Finding) => FindingText> = {
   }),
 };
 
+const AREAS = [
+  { title: 'Security', prefixes: ['SEC', 'API', 'DEP'] },
+  { title: 'Docker and Kubernetes', prefixes: ['DOCK', 'K8S'] },
+  { title: 'Speed', prefixes: ['PERF', 'DB'] },
+  { title: 'Code that’s hard to change', prefixes: ['QUAL', 'ARCH'] },
+  { title: 'Project basics', prefixes: ['TEST', 'DOC', 'GIT'] },
+];
+
+/** Every check in general terms, without the details of one finding */
+export function listChecks() {
+  const checks = Object.keys(TEXT).map((id) => {
+    const { title, why, fix } = TEXT[id]({
+      ruleId: id,
+      title: id === 'DEP-VULN-001' ? 'Package with a known security problem' : '',
+      description: id === 'DEP-VULN-001' ? 'A flaw in a package you use is a flaw in your app.' : '',
+      location: { filePath: '', startLine: 1, endLine: 1 },
+    });
+    return { id, title, why: why.trim(), fix };
+  });
+  return AREAS.map(({ title, prefixes }) => ({
+    title,
+    checks: checks.filter(({ id }) => prefixes.includes(id.split('-')[0])),
+  }));
+}
+
 export function hasPlainText(ruleId: string): boolean {
   return Object.hasOwn(TEXT, ruleId);
 }
@@ -293,11 +318,12 @@ export function isOpenFinding({ status }: Pick<ScanIssue, 'status'>): boolean {
   return status === 'OPEN' || status === 'CONFIRMED';
 }
 
+const problems = (n: number, kind: string) => `${n} ${kind} problem${n === 1 ? '' : 's'}`;
+
 export function scanHeadline(issues: Pick<ScanIssue, 'severity' | 'status'>[]): string {
   if (issues.length === 0) return 'No problems found';
   const open = issues.filter(isOpenFinding);
   const count = (severity: string) => open.filter((i) => i.severity === severity).length;
-  const problems = (n: number, kind: string) => `${n} ${kind} problem${n === 1 ? '' : 's'}`;
   if (count('CRITICAL')) return `Fix ${problems(count('CRITICAL'), 'critical')} before you ship`;
   if (count('HIGH')) return `Nothing critical, but ${problems(count('HIGH'), 'high-risk')} to fix`;
   return open.length ? 'Nothing urgent to fix' : 'All findings dealt with';

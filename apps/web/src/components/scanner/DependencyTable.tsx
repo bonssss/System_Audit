@@ -2,6 +2,8 @@
 
 import React, { useState } from 'react';
 import { DependencyItem } from '@ai-scanner/shared';
+import { field, panel } from '@/lib/ui';
+import { cn } from '@/lib/utils';
 
 export function DependencyTable({ dependencies }: { dependencies: DependencyItem[] }) {
   const [query, setQuery] = useState('');
@@ -14,7 +16,7 @@ export function DependencyTable({ dependencies }: { dependencies: DependencyItem
 
   if (dependencies.length === 0) {
     return (
-      <p className="clean-card p-8 text-center text-base text-muted-foreground">
+      <p className={cn(panel, 'p-8 text-center text-base text-muted-foreground')}>
         No package list was found, such as package.json or requirements.txt.
       </p>
     );
@@ -34,14 +36,14 @@ export function DependencyTable({ dependencies }: { dependencies: DependencyItem
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search packages"
-          className="w-full sm:w-64 min-h-11 px-3.5 rounded-lg border border-border bg-surface text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-foreground"
+          className={cn(field, 'sm:w-64')}
         />
       </div>
       <p className="max-w-prose text-base text-muted-foreground">
         Packages are checked against a short built-in list, so &quot;No match&quot; doesn&apos;t mean a package is safe.
       </p>
 
-      <div className="bg-surface border border-border rounded-2xl overflow-x-auto">
+      <div className={cn(panel, 'overflow-x-auto')}>
         <table className="w-full min-w-[620px] text-left text-base text-foreground">
           <thead className="text-sm text-muted-foreground border-b border-border">
             <tr>

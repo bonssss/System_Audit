@@ -28,7 +28,7 @@ interface GitRepository {
  */
 export function parseGitUrl(gitUrl: unknown): GitRepository {
   const invalid = () =>
-    new HttpError(400, 'Enter a public GitHub or GitLab repository URL, e.g. https://github.com/org/repo');
+    new HttpError(400, 'Enter a public GitHub link, such as https://github.com/org/repo');
 
   if (typeof gitUrl !== 'string') throw invalid();
   const input = gitUrl.trim();

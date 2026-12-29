@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
+import { secondaryButton } from '@/lib/ui';
 
 const FORMATS = [
   { id: 'HTML', label: 'HTML report' },
@@ -39,7 +40,7 @@ export function ExportMenu({ scanId }: { scanId: string }) {
         type="button"
         aria-expanded={isOpen}
         onClick={() => setIsOpen(!isOpen)}
-        className="min-h-11 px-4 flex items-center gap-2 rounded-lg border border-border bg-surface text-sm font-semibold text-foreground hover:bg-surface-hover transition-colors"
+        className={secondaryButton}
       >
         Export
         <ChevronDown aria-hidden className="w-4 h-4" />
