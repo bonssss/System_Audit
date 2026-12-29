@@ -39,7 +39,7 @@ services:
       DATABASE_URL: 'postgresql://postgres:postgrespassword@postgres:5432/system_audit?schema=public'
       REDIS_URL: 'redis://redis:6379'
       NEXT_PUBLIC_APP_URL: 'http://localhost:3000'
-      JWT_SECRET: 'production-grade-random-secret-key-32-chars'
+      JWT_SECRET: '${JWT_SECRET:?Set JWT_SECRET in .env (generate with: openssl rand -hex 32)}'
       AI_PROVIDER: 'local'
       STORAGE_DRIVER: 'local'
     ports:

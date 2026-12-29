@@ -12,7 +12,6 @@ export default function RegisterPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState('DEVELOPER');
   const [errorMsg, setErrorMsg] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
@@ -25,7 +24,7 @@ export default function RegisterPage() {
       const res = await fetch('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, password, role }),
+        body: JSON.stringify({ name, email, password }),
       });
 
       const data = await res.json();
@@ -116,21 +115,6 @@ export default function RegisterPage() {
               />
               <Lock className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
             </div>
-          </div>
-
-          <div>
-            <label className="text-xs font-semibold text-foreground block mb-1.5">
-              Organization Role:
-            </label>
-            <select
-              value={role}
-              onChange={(e) => setRole(e.target.value)}
-              className="w-full bg-background border border-border text-foreground text-xs px-3 py-2.5 rounded-lg focus:outline-none focus:border-foreground transition-colors"
-            >
-              <option value="DEVELOPER">Developer</option>
-              <option value="AUDITOR">Security Auditor / Lead</option>
-              <option value="ADMIN">System Administrator</option>
-            </select>
           </div>
 
           <button

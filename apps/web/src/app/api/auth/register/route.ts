@@ -7,7 +7,6 @@ const registerSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters'),
   email: z.string().email('Invalid email address'),
   password: z.string().min(6, 'Password must be at least 6 characters'),
-  role: z.enum(['ADMIN', 'AUDITOR', 'DEVELOPER']).default('DEVELOPER'),
 });
 
 export async function POST(req: NextRequest) {
@@ -22,7 +21,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { name, email, password, role } = parsed.data;
+    const { name, email, password } = parsed.data;
 
     const existing = await db.user.findUnique({
       where: { email: email.toLowerCase() },
@@ -42,7 +41,8 @@ export async function POST(req: NextRequest) {
         name,
         email: email.toLowerCase(),
         passwordHash,
-        role,
+        // Never taken from the request: elevated roles are granted out of band
+        role: 'DEVELOPER',
       },
     });
 

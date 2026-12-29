@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { getCurrentUser } from '@/lib/auth';
+import { canAccessProject, getCurrentUser } from '@/lib/auth';
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -28,7 +28,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       return NextResponse.json({ success: false, error: 'Issue not found' }, { status: 404 });
     }
 
-    if (user.role !== 'ADMIN' && existingIssue.scan.project.userId && existingIssue.scan.project.userId !== user.id) {
+    if (!canAccessProject(user, existingIssue.scan.project)) {
       return NextResponse.json({ success: false, error: 'Forbidden: Access denied to this issue' }, { status: 403 });
     }
 
