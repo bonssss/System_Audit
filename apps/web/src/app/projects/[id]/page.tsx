@@ -157,7 +157,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
         </div>
       </div>
 
-      <UploadModal isOpen={isUploadOpen} onClose={() => setIsUploadOpen(false)} onScanStarted={fetchProject} />
+      <UploadModal projectId={project.id} isOpen={isUploadOpen} onClose={() => setIsUploadOpen(false)} onScanStarted={fetchProject} />
     </div>
   );
 }

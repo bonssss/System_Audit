@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { canAccessProject, getCurrentUser } from '@/lib/auth';
+import { ISSUE_STATUSES } from '@ai-scanner/shared';
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -12,6 +13,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     const { id } = await params;
     const body = await req.json();
     const { status } = body;
+    if (!ISSUE_STATUSES.includes(status)) {
+      return NextResponse.json({ success: false, error: `Status must be one of ${ISSUE_STATUSES.join(', ')}` }, { status: 400 });
+    }
 
     const existingIssue = await db.issue.findUnique({
       where: { id },

@@ -8,9 +8,11 @@ interface UploadModalProps {
   isOpen: boolean;
   onClose: () => void;
   onScanStarted?: (scanId: string) => void;
+  /** Adds the scan to this project instead of creating a new one */
+  projectId?: string;
 }
 
-export function UploadModal({ isOpen, onClose, onScanStarted }: UploadModalProps) {
+export function UploadModal({ isOpen, onClose, onScanStarted, projectId }: UploadModalProps) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<'ZIP' | 'GITHUB'>('ZIP');
   const [projectName, setProjectName] = useState('');
@@ -31,6 +33,7 @@ export function UploadModal({ isOpen, onClose, onScanStarted }: UploadModalProps
         if (!selectedFile) throw new Error('Please select a .zip archive');
         const formData = new FormData();
         formData.append('projectName', projectName || selectedFile.name.replace(/\.zip$/i, ''));
+        if (projectId) formData.append('projectId', projectId);
         formData.append('file', selectedFile);
 
         const res = await fetch('/api/scan', {
@@ -48,7 +51,7 @@ export function UploadModal({ isOpen, onClose, onScanStarted }: UploadModalProps
         const res = await fetch('/api/scan', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ gitUrl, projectName }),
+          body: JSON.stringify({ gitUrl, projectName, projectId }),
         });
         const data = await res.json();
         if (!data.success) throw new Error(data.error);

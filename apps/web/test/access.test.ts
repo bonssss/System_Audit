@@ -66,6 +66,15 @@ for (const [name, act] of Object.entries(actions)) {
   });
 }
 
+test('a finding only accepts known statuses', async () => {
+  await signInAs(users.owner);
+  addProject('owner');
+  for (const status of ['DONE', '', undefined, { set: 'OPEN' }]) {
+    assert.equal((await patchIssue(request('PATCH', { status }), withId('i1'))).status, 400);
+  }
+  assert.deepEqual(writes, []);
+});
+
 test('signed-out visitors cannot use the AI endpoint', async () => {
   await signInAs(null);
   assert.equal((await explain(request('POST', { issue: {} }))).status, 401);
