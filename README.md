@@ -156,6 +156,8 @@ To create your account, navigate to `/register` or click **"Register"** in the t
 | `npm test` | Runs the automated tests in every workspace (no database needed) |
 | `npm run lint` | Runs ESLint type checks and code validation |
 
+GitHub Actions runs the type check, tests, build, a sign-in smoke test and `npm audit` on every pull request and on `main` (`.github/workflows/ci.yml`). Vercel does the deploying; after each production deployment, `production-check.yml` confirms that the live site responds and its `JWT_SECRET` is valid.
+
 ---
 
 ## 🛡️ License
