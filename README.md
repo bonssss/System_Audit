@@ -82,7 +82,7 @@ system_audit/
 ## 🚀 Getting Started
 
 ### Prerequisites
-- **Node.js**: `v20.0.0` or higher (Node 22+ recommended)
+- **Node.js**: `v20.12.0` or higher (Node 22+ recommended)
 - **npm**: `v10.0.0` or higher
 - **Git**: Installed on your system
 
@@ -106,7 +106,7 @@ system_audit/
    ```bash
    cp .env.example .env
    ```
-   *Default `.env` configuration uses SQLite for zero-setup local development.*
+   Set `JWT_SECRET` to a private random value (`openssl rand -hex 32`); sign-in does not work without it. `DATABASE_URL` must point to a PostgreSQL database.
 
 4. **Initialize Database**:
    ```bash
@@ -126,6 +126,7 @@ system_audit/
 To spin up the full production stack with **PostgreSQL 16**, **Redis 7**, and the **Next.js 15 Web App**:
 
 ```bash
+cp .env.example .env   # then set JWT_SECRET (openssl rand -hex 32)
 docker compose up --build
 ```
 
@@ -141,7 +142,7 @@ The platform includes built-in authentication using **bcrypt password hashing** 
 - **AUDITOR**: Approve remediations, mark false positives, and download compliance reports.
 - **ADMIN**: Manage system settings, API keys, AI model provider configurations, and user accounts.
 
-To create your account, navigate to `/register` or click **"Register"** in the top navigation header.
+To create your account, navigate to `/register` or click **"Register"** in the top navigation header. New accounts are always **DEVELOPER**; to grant another role, change the `role` column of the user in the database (for example with `npx prisma studio --schema=apps/web/prisma/schema.prisma`).
 
 ---
 

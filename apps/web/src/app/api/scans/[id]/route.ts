@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { getCurrentUser } from '@/lib/auth';
+import { canAccessProject, getCurrentUser } from '@/lib/auth';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const user = await getCurrentUser();
+    if (!user) {
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    }
+
     const { id } = await params;
 
     const scanIncludes = {
@@ -41,8 +45,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       return NextResponse.json({ success: false, error: 'Scan not found' }, { status: 404 });
     }
 
-    // Verify ownership only if the project is private to another user and user is not admin
-    if (scan.project?.userId && user && user.role !== 'ADMIN' && scan.project.userId !== user.id) {
+    if (!canAccessProject(user, scan.project)) {
       return NextResponse.json({ success: false, error: 'Forbidden: Access denied to this scan' }, { status: 403 });
     }
 

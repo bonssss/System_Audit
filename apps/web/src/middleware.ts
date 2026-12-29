@@ -3,7 +3,7 @@ import type { NextRequest } from 'next/server';
 
 const AUTH_COOKIE_NAME = 'ai_scanner_session';
 
-const PROTECTED_PREFIXES = ['/dashboard', '/projects', '/scans', '/settings'];
+const PROTECTED_PREFIXES = ['/dashboard', '/projects', '/scans', '/scanner', '/settings'];
 const AUTH_ROUTES = ['/login', '/register'];
 
 /**

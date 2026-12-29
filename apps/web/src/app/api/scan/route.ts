@@ -1,15 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { executeProjectScan, extractZipFiles } from '@/lib/scanner-service';
-import { downloadGitRepository } from '@/lib/git-downloader';
+import { downloadGitRepository, InvalidGitUrlError } from '@/lib/git-downloader';
 import { SAMPLE_PROJECTS } from '@/lib/sample-projects';
-import { getCurrentUser } from '@/lib/auth';
+import { canAccessProject, getCurrentUser } from '@/lib/auth';
 import { ProjectFileEntry } from '@ai-scanner/scanner-core';
 
 export async function POST(req: NextRequest) {
   try {
     const user = await getCurrentUser();
-    const userId = user?.id || null;
+    if (!user) {
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    }
+    const userId = user.id;
 
     const contentType = req.headers.get('content-type') || '';
 
@@ -42,7 +45,7 @@ export async function POST(req: NextRequest) {
         if (!existingProj) {
           return NextResponse.json({ success: false, error: 'Project not found' }, { status: 404 });
         }
-        if (user && user.role !== 'ADMIN' && existingProj.userId && existingProj.userId !== user.id) {
+        if (!canAccessProject(user, existingProj)) {
           return NextResponse.json({ success: false, error: 'Forbidden: Access denied to this project' }, { status: 403 });
         }
       } else {
@@ -70,7 +73,7 @@ export async function POST(req: NextRequest) {
         if (!existingProj) {
           return NextResponse.json({ success: false, error: 'Project not found' }, { status: 404 });
         }
-        if (user && user.role !== 'ADMIN' && existingProj.userId && existingProj.userId !== user.id) {
+        if (!canAccessProject(user, existingProj)) {
           return NextResponse.json({ success: false, error: 'Forbidden: Access denied to this project' }, { status: 403 });
         }
       } else if (projectId === 'sandbox') {
@@ -154,6 +157,9 @@ export async function POST(req: NextRequest) {
       },
     });
   } catch (err: any) {
+    if (err instanceof InvalidGitUrlError) {
+      return NextResponse.json({ success: false, error: err.message }, { status: 400 });
+    }
     return NextResponse.json({ success: false, error: err.message || 'Scan execution failed' }, { status: 500 });
   }
 }
