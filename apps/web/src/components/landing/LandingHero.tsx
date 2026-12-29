@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Pause, Play } from 'lucide-react';
 import { secondaryButton } from '@/lib/ui';
+import { usePointerDrift } from '@/lib/use-pointer-drift';
 import { cn } from '@/lib/utils';
 import { SkyLabel, Words } from './Appear';
 import { StartLink } from './LandingActions';
@@ -15,38 +16,19 @@ export function LandingHero() {
   const section = useRef<HTMLElement>(null);
   const [isPaused, setIsPaused] = useState(false);
 
-  // --x and --y follow the pointer from -1 to 1, --s goes from 0 to 1 as the sky scrolls away
+  usePointerDrift(section, isPaused);
+
+  // --s goes from 0 to 1 as the sky scrolls away
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || isPaused) return;
     const el = section.current!;
-    let frame = 0;
-    const now = { x: 0, y: 0 };
-    const goal = { x: 0, y: 0 };
-    const step = () => {
-      now.x += (goal.x - now.x) * 0.07;
-      now.y += (goal.y - now.y) * 0.07;
-      el.style.setProperty('--x', now.x.toFixed(3));
-      el.style.setProperty('--y', now.y.toFixed(3));
-      frame = Math.abs(goal.x - now.x) + Math.abs(goal.y - now.y) > 0.004 ? requestAnimationFrame(step) : 0;
-    };
-    const onMove = (e: PointerEvent) => {
-      if (e.pointerType !== 'mouse') return;
-      goal.x = (e.clientX / window.innerWidth) * 2 - 1;
-      goal.y = (e.clientY / window.innerHeight) * 2 - 1;
-      if (!frame) frame = requestAnimationFrame(step);
-    };
     const onScroll = () => {
       const box = el.getBoundingClientRect();
       if (box.bottom > 0) el.style.setProperty('--s', Math.min(1, Math.max(0, -box.top / box.height)).toFixed(4));
     };
     onScroll();
-    el.addEventListener('pointermove', onMove);
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      cancelAnimationFrame(frame);
-      el.removeEventListener('pointermove', onMove);
-      window.removeEventListener('scroll', onScroll);
-    };
+    return () => window.removeEventListener('scroll', onScroll);
   }, [isPaused]);
 
   const togglePause = () => {

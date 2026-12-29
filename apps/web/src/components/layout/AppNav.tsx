@@ -10,7 +10,7 @@ import { Brand } from './Brand';
 import { ThemeToggle } from './ThemeToggle';
 
 const LINKS = [
-  { label: 'Projects', href: '/dashboard', also: ['/projects', '/scans'] },
+  { label: 'Dashboard', href: '/dashboard', also: ['/projects', '/scans'] },
   { label: 'Quick check', href: '/scanner', also: [] },
   { label: 'Checks', href: '/rules', also: [] },
   { label: 'Settings', href: '/settings', also: [] },

@@ -45,6 +45,8 @@ const config: Config = {
           foreground: 'var(--destructive-foreground)',
         },
         brand: 'var(--brand)',
+        'chart-urgent': 'var(--chart-urgent)',
+        'chart-other': 'var(--chart-other)',
         border: 'var(--border)',
         'border-subtle': 'var(--border-subtle)',
         input: 'var(--input)',
@@ -69,6 +71,8 @@ const config: Config = {
       minHeight: { 13: '3.25rem' },
       keyframes: {
         grow: { from: { transform: 'scaleY(0)' } },
+        draw: { from: { strokeDashoffset: '1' } },
+        widen: { from: { transform: 'scaleX(0)' } },
         tick: { from: { opacity: '0' } },
         rise: { from: { opacity: '0', transform: 'translateY(14px)' } },
         pulsebar: { '0%, 100%': { opacity: '0.3' }, '50%': { opacity: '1' } },
@@ -77,6 +81,8 @@ const config: Config = {
       },
       animation: {
         grow: 'grow 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards',
+        draw: 'draw 1.2s ease-out backwards',
+        widen: 'widen 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards',
         tick: 'tick 0.4s ease backwards',
         rise: 'rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards',
         pulsebar: 'pulsebar 1.3s ease-in-out infinite',

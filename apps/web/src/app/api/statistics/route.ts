@@ -1,8 +1,19 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getCurrentUser } from '@/lib/auth';
-import { determineGrade } from '@ai-scanner/shared';
+import { breakDown, countFindings, DashboardStats, newestPerProject, OPEN_STATUSES } from '@/lib/dashboard-stats';
 
+const SCORES = [
+  ['Security', 'securityScore'],
+  ['Code quality', 'qualityScore'],
+  ['Performance', 'perfScore'],
+  ['Architecture', 'archScore'],
+  ['Maintainability', 'maintainabilityScore'],
+  ['Documentation', 'docScore'],
+  ['Tests', 'testScore'],
+] as const;
+
+/** The numbers behind the dashboard's charts, for the signed-in user's own projects */
 export async function GET() {
   try {
     const user = await getCurrentUser();
@@ -10,38 +21,14 @@ export async function GET() {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
 
-    const projectFilter = { userId: user.id };
-
-    const totalProjects = await db.project.count({ where: projectFilter });
-    const totalScans = await db.scan.count({
-      where: { status: 'COMPLETED', project: projectFilter },
-    });
-    const totalIssues = await db.issue.count({
-      where: { scan: { project: projectFilter } },
-    });
-    const criticalIssues = await db.issue.count({
-      where: { severity: 'CRITICAL', scan: { project: projectFilter } },
-    });
-    const highIssues = await db.issue.count({
-      where: { severity: 'HIGH', scan: { project: projectFilter } },
-    });
-    const mediumIssues = await db.issue.count({
-      where: { severity: 'MEDIUM', scan: { project: projectFilter } },
-    });
-
-    const recentScans = await db.scan.findMany({
-      where: { project: projectFilter },
-      take: 5,
-      orderBy: { createdAt: 'desc' },
-      include: {
-        project: true,
-        issues: { select: { severity: true } },
-      },
-    });
-
-    const completedScans = await db.scan.findMany({
-      where: { status: 'COMPLETED', project: projectFilter },
+    const own = { status: 'COMPLETED', project: { userId: user.id } };
+    const scans = await db.scan.findMany({
+      where: own,
+      orderBy: { createdAt: 'asc' },
       select: {
+        id: true,
+        projectId: true,
+        createdAt: true,
         overallScore: true,
         securityScore: true,
         qualityScore: true,
@@ -50,79 +37,46 @@ export async function GET() {
         maintainabilityScore: true,
         docScore: true,
         testScore: true,
+        project: { select: { name: true } },
       },
     });
+    const newest = newestPerProject(scans);
+    const inNewest = { scanId: { in: newest.map((s) => s.id) } };
 
-    let avgScores = {
-      overall: 0,
-      grade: 'N/A',
-      security: 0,
-      quality: 0,
-      performance: 0,
-      architecture: 0,
-      maintainability: 0,
-      documentation: 0,
-      testing: 0,
+    const [perScan, openByRule, languages] = await Promise.all([
+      db.issue.groupBy({ by: ['scanId', 'severity', 'status'], where: { scan: own }, _count: { _all: true } }),
+      db.issue.groupBy({ by: ['ruleId', 'severity'], where: { ...inNewest, status: { in: OPEN_STATUSES } }, _count: { _all: true } }),
+      db.languageMetric.groupBy({ by: ['language'], where: inNewest, _sum: { linesOfCode: true } }),
+    ]);
+
+    const groups = perScan.map((g) => ({ ...g, count: g._count._all }));
+    const found = countFindings(groups);
+    const newestIds = new Set(newest.map((s) => s.id));
+
+    const data: DashboardStats = {
+      scans: scans.map((s) => ({
+        id: s.id,
+        projectId: s.projectId,
+        projectName: s.project.name,
+        at: s.createdAt.toISOString(),
+        score: s.overallScore,
+        ...(found.get(s.id) ?? { urgent: 0, other: 0 }),
+      })),
+      dealtWith: groups
+        .filter((g) => newestIds.has(g.scanId) && !OPEN_STATUSES.includes(g.status))
+        .reduce((n, g) => n + g.count, 0),
+      ...breakDown(openByRule.map((g) => ({ ...g, count: g._count._all }))),
+      scores: newest.length
+        ? SCORES.map(([name, key]) => ({ name, value: Math.round(newest.reduce((n, s) => n + s[key], 0) / newest.length) })).sort(
+            (a, b) => a.value - b.value
+          )
+        : [],
+      languages: languages
+        .map((l) => ({ name: l.language, lines: l._sum.linesOfCode ?? 0 }))
+        .filter((l) => l.lines > 0)
+        .sort((a, b) => b.lines - a.lines),
     };
-
-    if (completedScans.length > 0) {
-      const count = completedScans.length;
-      const sum = completedScans.reduce(
-        (acc, s) => ({
-          overall: acc.overall + s.overallScore,
-          security: acc.security + s.securityScore,
-          quality: acc.quality + s.qualityScore,
-          performance: acc.performance + s.perfScore,
-          architecture: acc.architecture + s.archScore,
-          maintainability: acc.maintainability + s.maintainabilityScore,
-          documentation: acc.documentation + s.docScore,
-          testing: acc.testing + s.testScore,
-        }),
-        { overall: 0, security: 0, quality: 0, performance: 0, architecture: 0, maintainability: 0, documentation: 0, testing: 0 }
-      );
-
-      const overall = Math.round(sum.overall / count);
-      const grade = determineGrade(overall);
-
-      avgScores = {
-        overall,
-        grade,
-        security: Math.round(sum.security / count),
-        quality: Math.round(sum.quality / count),
-        performance: Math.round(sum.performance / count),
-        architecture: Math.round(sum.architecture / count),
-        maintainability: Math.round(sum.maintainability / count),
-        documentation: Math.round(sum.documentation / count),
-        testing: Math.round(sum.testing / count),
-      };
-    }
-
-    const formattedRecent = recentScans.map((s) => ({
-      id: s.id,
-      projectId: s.projectId,
-      projectName: s.project.name,
-      overallScore: s.overallScore,
-      grade: s.grade,
-      status: s.status,
-      durationMs: s.durationMs,
-      issuesCount: s.issues.length,
-      criticalCount: s.issues.filter((i) => i.severity === 'CRITICAL').length,
-      createdAt: s.createdAt.toISOString(),
-    }));
-
-    return NextResponse.json({
-      success: true,
-      data: {
-        totalProjects,
-        totalScans,
-        totalIssues,
-        criticalIssues,
-        highIssues,
-        mediumIssues,
-        averageScores: avgScores,
-        recentScans: formattedRecent,
-      },
-    });
+    return NextResponse.json({ success: true, data });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });
   }

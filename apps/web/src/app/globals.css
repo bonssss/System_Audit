@@ -64,6 +64,8 @@ html {
   --input: #e1e6ed;
   --ring: #0050f0;
   --brand: #0050f0;
+  --chart-urgent: #e5342b;
+  --chart-other: #5b93ee;
   --bg: #ffffff;
   --text-primary: #131313;
   --text-secondary: #555c66;
@@ -95,6 +97,8 @@ html {
   --input: #24385a;
   --ring: #7db0ff;
   --brand: #7db0ff;
+  --chart-urgent: #e5483f;
+  --chart-other: #5b93ee;
   --bg: #0a1424;
   --text-primary: #f2f6fc;
   --text-secondary: #aab9d0;
@@ -173,6 +177,10 @@ code, pre, .font-mono {
 
 .sky {
   background: linear-gradient(#1a5aa8, #2f77c6 45%, #7ab8ea 78%, #c4e2f8);
+}
+
+.dark .sky:not(.light *) {
+  background: linear-gradient(#050b18, #0d1f3f 50%, #23406f 82%, #3a5985);
 }
 
 .sky-photo {
