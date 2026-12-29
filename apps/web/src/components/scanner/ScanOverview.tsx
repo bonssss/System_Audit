@@ -80,7 +80,7 @@ export function ScanOverview({ scores, hasCritical, statistics, languages, archi
 
       {architecture && (
         <details>
-          <summary className={cn(secondaryButton, 'cursor-pointer')}>
+          <summary className={cn(secondaryButton, 'cursor-pointer list-none')}>
             How the files import each other
           </summary>
           <div className="mt-4">

@@ -6,13 +6,14 @@ import { ChevronRight, Plus } from 'lucide-react';
 import { Breakdown } from '@/components/dashboard/Breakdown';
 import { Summary } from '@/components/dashboard/Summary';
 import { TrendCharts } from '@/components/dashboard/TrendCharts';
+import { SkyHeader } from '@/components/layout/SkyHeader';
 import { ErrorNote, Loading } from '@/components/layout/Status';
 import { RiskBars } from '@/components/scanner/RiskBars';
 import { GradeTile } from '@/components/scanner/GradeTile';
 import { NewScanDialog } from '@/components/scanner/NewScanDialog';
 import { api } from '@/lib/api';
 import { DashboardStats } from '@/lib/dashboard-stats';
-import { field, page, pageTitle, panel, primaryButton, secondaryButton } from '@/lib/ui';
+import { field, page, panel, primaryButton, secondaryButton, sectionTitle, skyButton } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 
 interface Project {
@@ -84,48 +85,42 @@ export default function DashboardPage() {
 
   return (
     <div className={cn(page, 'space-y-12 sm:space-y-16')}>
-      <div className="relative -mx-1 sm:mx-0 p-5 sm:p-9 rounded-[2rem] sky overflow-hidden">
-        <img
-          src="/sky/clouds.webp"
-          alt=""
-          className="absolute left-1/2 -ml-[max(55%,450px)] bottom-0 w-[max(110%,900px)] h-[62%] max-w-none object-cover object-top dark:opacity-30"
-        />
-        <div className="relative space-y-10 sm:space-y-14">
-          <div className="flex flex-wrap items-start justify-between gap-5">
-            <h1 className={cn(pageTitle, 'text-white')}>{headline(projects)}</h1>
-            {projects.length > 0 && (
-              <button type="button" onClick={() => setIsScanOpen(true)} className={cn(secondaryButton, 'border-transparent bg-background dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary-hover')}>
-                <Plus aria-hidden className="w-4 h-4" />
-                New scan
+      <SkyHeader
+        title={headline(projects)}
+        actions={
+          projects.length > 0 && (
+            <button type="button" onClick={() => setIsScanOpen(true)} className={skyButton}>
+              <Plus aria-hidden className="w-4 h-4" />
+              New scan
+            </button>
+          )
+        }
+      >
+        {hasCharts && <Summary stats={stats} projectCount={projects.length} />}
+        {projects.length === 0 && (
+          <div className="p-6 sm:p-10 rounded-3xl bg-background dark:bg-surface text-foreground flex flex-col items-start gap-6">
+            <p className="max-w-prose text-lg text-muted-foreground">
+              Paste a public GitHub link or upload a .zip. You get a short list of what to fix, with the most serious problems first. Your scores and
+              charts appear here after the first scan.
+            </p>
+            <div className="flex flex-wrap gap-3">
+              <button type="button" onClick={() => setIsScanOpen(true)} className={primaryButton}>
+                Scan a project
               </button>
-            )}
-          </div>
-          {hasCharts && <Summary stats={stats} projectCount={projects.length} />}
-          {projects.length === 0 && (
-            <div className="p-6 sm:p-10 rounded-3xl bg-background dark:bg-surface flex flex-col items-start gap-6">
-              <p className="max-w-prose text-lg text-muted-foreground">
-                Paste a public GitHub link or upload a .zip. You get a short list of what to fix, with the most serious problems first. Your scores and
-                charts appear here after the first scan.
-              </p>
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-                <button type="button" onClick={() => setIsScanOpen(true)} className={primaryButton}>
-                  Scan a project
-                </button>
-                <Link href="/scanner" className="text-base font-semibold text-foreground underline underline-offset-4">
-                  Or paste some code
-                </Link>
-              </div>
+              <Link href="/scanner" className={secondaryButton}>
+                Paste some code
+              </Link>
             </div>
-          )}
-        </div>
-      </div>
+          </div>
+        )}
+      </SkyHeader>
 
       {statsError && <ErrorNote>The charts couldn&apos;t be loaded. {statsError}</ErrorNote>}
       {hasCharts && <TrendCharts scans={stats.scans} />}
 
       {projects.length > 0 && (
         <section aria-labelledby="projects" className="space-y-4">
-          <h2 id="projects" className="font-display text-4xl leading-none text-foreground">
+          <h2 id="projects" className={sectionTitle}>
             Projects
           </h2>
           {projects.length > 5 && (

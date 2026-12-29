@@ -2,9 +2,10 @@
 
 import React from 'react';
 import { Laptop, Moon, Sun } from 'lucide-react';
+import { SkyHeader } from '@/components/layout/SkyHeader';
 import { useAuth } from '@/lib/auth-context';
 import { useTheme } from '@/lib/theme-context';
-import { page, pageTitle, panel, secondaryButton } from '@/lib/ui';
+import { page, panel, secondaryButton } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 
 const THEMES = [
@@ -18,8 +19,8 @@ export default function SettingsPage() {
   const { user, logout } = useAuth();
 
   return (
-    <div className={cn(page, 'max-w-3xl space-y-10')}>
-      <h1 className={pageTitle}>Settings</h1>
+    <div className={cn(page, 'space-y-10')}>
+      <SkyHeader title="Settings" />
 
       <fieldset>
         <legend className="mb-3 font-display text-3xl text-foreground">Appearance</legend>
@@ -29,8 +30,8 @@ export default function SettingsPage() {
               key={id}
               className={cn(
                 panel,
-                'min-h-14 px-4 flex items-center gap-3 text-base font-medium text-foreground cursor-pointer transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--ring)]',
-                theme === id ? 'border-primary ring-1 ring-primary' : 'hover:bg-surface-hover'
+                'min-h-14 px-4 rounded-xl flex items-center gap-3 text-base font-medium text-foreground cursor-pointer transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--ring)]',
+                theme === id ? 'border-brand ring-1 ring-brand' : 'hover:bg-surface-hover'
               )}
             >
               <input type="radio" name="theme" checked={theme === id} onChange={() => setTheme(id)} className="sr-only" />

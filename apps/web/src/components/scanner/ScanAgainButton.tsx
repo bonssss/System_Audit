@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
-import { primaryButton } from '@/lib/ui';
+import { skyButton } from '@/lib/ui';
 import { NewScanDialog } from './NewScanDialog';
 
 interface ScanAgainButtonProps {
@@ -35,7 +35,7 @@ export function ScanAgainButton({ project, onError }: ScanAgainButtonProps) {
 
   return (
     <>
-      <button type="button" onClick={scanAgain} disabled={isScanning} className={primaryButton}>
+      <button type="button" onClick={scanAgain} disabled={isScanning} className={skyButton}>
         {isScanning ? 'Scanning...' : 'Scan again'}
       </button>
       <NewScanDialog isOpen={isDialogOpen} onClose={() => setIsDialogOpen(false)} projectId={project.id} />

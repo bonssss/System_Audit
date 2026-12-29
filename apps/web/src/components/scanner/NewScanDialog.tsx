@@ -6,7 +6,7 @@ import { FileArchive, X } from 'lucide-react';
 import { ScanSweep } from '@/components/scanner/ScanSweep';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
-import { field, primaryButton, secondaryButton } from '@/lib/ui';
+import { field, iconButton, primaryButton, secondaryButton } from '@/lib/ui';
 
 interface NewScanDialogProps {
   isOpen: boolean;
@@ -89,7 +89,7 @@ export function NewScanDialog({ isOpen, onClose, projectId }: NewScanDialogProps
             onClick={onClose}
             disabled={isScanning}
             aria-label="Close"
-            className="w-11 h-11 -mr-2 flex items-center justify-center rounded-full text-muted-foreground hover:text-foreground hover:bg-surface-hover disabled:opacity-50"
+            className={cn(iconButton, '-mr-2')}
           >
             <X aria-hidden className="w-5 h-5" />
           </button>

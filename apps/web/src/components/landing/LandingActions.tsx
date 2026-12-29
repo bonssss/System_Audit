@@ -4,7 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
 import { Brand } from '@/components/layout/Brand';
-import { primaryButton } from '@/lib/ui';
+import { primaryButton, skyButton } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 
 const LINKS = [
@@ -12,7 +12,7 @@ const LINKS = [
   { label: 'What it checks', href: '/rules' },
   { label: 'Questions', href: '#questions' },
 ];
-const navLink = 'min-h-11 px-3.5 flex items-center rounded-full text-base text-muted-foreground hover:text-foreground whitespace-nowrap transition-colors';
+const navLink = 'min-h-11 px-3.5 flex items-center rounded-xl text-base font-medium text-muted-foreground hover:text-foreground whitespace-nowrap transition-colors';
 // The small curves that join the bar to the white edge of the page
 const curve = 'absolute top-3 w-5 h-5';
 
@@ -39,17 +39,17 @@ export function LandingNav() {
               Sign in
             </Link>
           )}
-          <StartLink className="text-base" />
+          <StartLink />
         </nav>
       </header>
     </>
   );
 }
 
-export function StartLink({ className }: { className?: string }) {
+export function StartLink({ className, onSky = false }: { className?: string; onSky?: boolean }) {
   const { user } = useAuth();
   return (
-    <Link href={user ? '/dashboard' : '/register'} className={cn(primaryButton, 'whitespace-nowrap', className)}>
+    <Link href={user ? '/dashboard' : '/register'} className={cn(onSky ? skyButton : primaryButton, className)}>
       {user ? 'Your projects' : 'Scan a project'}
     </Link>
   );

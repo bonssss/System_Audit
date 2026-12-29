@@ -48,6 +48,7 @@ const config: Config = {
         'chart-urgent': 'var(--chart-urgent)',
         'chart-other': 'var(--chart-other)',
         border: 'var(--border)',
+        'border-strong': 'var(--border-strong)',
         'border-subtle': 'var(--border-subtle)',
         input: 'var(--input)',
         ring: 'var(--ring)',
@@ -68,7 +69,6 @@ const config: Config = {
         md: '0.5rem',
         sm: '0.25rem',
       },
-      minHeight: { 13: '3.25rem' },
       keyframes: {
         grow: { from: { transform: 'scaleY(0)' } },
         draw: { from: { strokeDashoffset: '1' } },

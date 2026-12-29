@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { secondaryButton } from '@/lib/ui';
+import { skySecondaryButton } from '@/lib/ui';
 
 const FORMATS = [
   { id: 'HTML', label: 'HTML report' },
@@ -40,13 +40,13 @@ export function ExportMenu({ scanId }: { scanId: string }) {
         type="button"
         aria-expanded={isOpen}
         onClick={() => setIsOpen(!isOpen)}
-        className={secondaryButton}
+        className={skySecondaryButton}
       >
         Export
         <ChevronDown aria-hidden className="w-4 h-4" />
       </button>
       {isOpen && (
-        <div className="absolute left-0 top-full mt-2 z-10 w-52 p-1.5 rounded-xl border border-border bg-surface shadow-xl">
+        <div className="absolute left-0 top-full mt-2 z-10 w-52 p-1.5 rounded-xl border border-border bg-background shadow-xl">
           {FORMATS.map((format) => (
             <a
               key={format.id}

@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { axisTicks, buildTrend, ScanPoint, TrendPoint } from '@/lib/dashboard-stats';
-import { field, panel } from '@/lib/ui';
+import { field, panel, sectionTitle, textLink } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 
 const HEIGHT = 230;
@@ -33,7 +33,7 @@ export function TrendCharts({ scans }: { scans: ScanPoint[] }) {
   return (
     <section aria-labelledby="trends" className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h2 id="trends" className="font-display text-4xl leading-none text-foreground">
+        <h2 id="trends" className={sectionTitle}>
           Scan by scan
         </h2>
         <div className="flex flex-wrap gap-2">
@@ -42,7 +42,7 @@ export function TrendCharts({ scans }: { scans: ScanPoint[] }) {
               aria-label="Project"
               value={projectId}
               onChange={(e) => chooseFilter(() => setProjectId(e.target.value))}
-              className={cn(field, 'w-auto max-w-56 rounded-full')}
+              className={cn(field, 'w-auto max-w-56')}
             >
               <option value="">All projects</option>
               {projects.map(([id, name]) => (
@@ -57,7 +57,7 @@ export function TrendCharts({ scans }: { scans: ScanPoint[] }) {
               aria-label="How many scans"
               value={range}
               onChange={(e) => chooseFilter(() => setRange(Number(e.target.value)))}
-              className={cn(field, 'w-auto rounded-full')}
+              className={cn(field, 'w-auto')}
             >
               {RANGES.map((n) => (
                 <option key={n} value={n}>
@@ -109,7 +109,7 @@ export function TrendCharts({ scans }: { scans: ScanPoint[] }) {
       {points.length === 1 && <p className="text-base text-muted-foreground">There is one scan so far. Scan again after a change to see a trend.</p>}
 
       <details>
-        <summary className="min-h-11 inline-flex items-center text-base font-semibold text-foreground underline underline-offset-4 cursor-pointer">See the numbers</summary>
+        <summary className={textLink}>See the numbers</summary>
         <div className={cn(panel, 'mt-2 max-h-96 overflow-auto')} tabIndex={0} role="region" aria-label="Numbers behind the charts">
           <table className="w-full text-left text-base">
             <thead className="text-sm text-muted-foreground">

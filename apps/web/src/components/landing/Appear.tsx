@@ -64,7 +64,7 @@ export function SectionHeading({ label, text, children, onSky = false }: { label
 
 export function SkyLabel({ children, onSky }: { children: React.ReactNode; onSky?: boolean }) {
   return (
-    <span className={cn('inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-semibold', onSky ? 'bg-white/20 text-white' : 'bg-surface text-foreground')}>
+    <span className={cn('inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-semibold', onSky ? 'bg-[#0b2f66] text-white' : 'bg-surface text-foreground')}>
       <span aria-hidden className={cn('w-2 h-2 rounded-full', onSky ? 'bg-white' : 'bg-brand')} />
       {children}
     </span>

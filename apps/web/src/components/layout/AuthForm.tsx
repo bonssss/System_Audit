@@ -7,7 +7,7 @@ import { Words } from '@/components/landing/Appear';
 import { ProblemsCard, ScoreCard } from '@/components/landing/SampleCards';
 import { ErrorNote } from '@/components/layout/Status';
 import { api, safeRedirect } from '@/lib/api';
-import { field, pageTitle, primaryButton } from '@/lib/ui';
+import { field, iconButton, largeButton, pageTitle, primaryButton } from '@/lib/ui';
 import { usePointerDrift } from '@/lib/use-pointer-drift';
 import { cn } from '@/lib/utils';
 import { Brand } from './Brand';
@@ -52,7 +52,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
     required: true,
     value: form[key],
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: e.target.value }),
-    className: cn(field, 'dark:bg-background'),
+    className: field,
   });
   const label = 'block mb-1.5 text-sm font-semibold text-foreground';
 
@@ -81,22 +81,25 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
         alt=""
         className="absolute max-lg:hidden top-[9%] -right-[5%] w-[22vw] opacity-80 dark:opacity-30 [translate:calc(var(--x)*-22px)_calc(var(--y)*-10px)]"
       />
-      <img src="/sky/clouds.webp" alt="" className={cn(bank, 'bottom-0 w-[max(114%,1300px)] -ml-[max(57%,650px)] [translate:calc(var(--x)*-12px)_0]')} />
+      {/* Starts below the headline at every window size, because white on white can't be read */}
+      <div className="absolute inset-x-0 bottom-0 top-[max(46%,25rem)]">
+        <img src="/sky/clouds.webp" alt="" className={cn(bank, 'w-[114%] h-full -ml-[57%] object-cover object-top [translate:calc(var(--x)*-12px)_0]')} />
+      </div>
 
       <header className="relative p-4 sm:p-7 flex items-center justify-between text-white">
         <Link href="/">
           <Brand />
         </Link>
-        <ThemeToggle className="text-white hover:bg-white/20" />
+        <ThemeToggle className="text-white hover:text-white hover:bg-white/20" />
       </header>
 
       <div className="relative flex-1 w-full max-w-6xl mx-auto px-3 sm:px-8 pb-10 grid lg:grid-cols-[1fr_27rem] items-center gap-12">
-        <div className="self-stretch max-lg:hidden flex flex-col justify-center text-white">
-          <p className="drop-now font-display text-[clamp(4rem,6.6vw,6.5rem)] leading-[0.95]">
+        <div className="self-start max-lg:hidden pt-[6vh] text-white">
+          <p className="drop-now font-display text-[clamp(4rem,6.2vw,6rem)] leading-[0.95]">
             <Words text={text.pitch} />
           </p>
           {/* Decoration: the same example cards as on the home page */}
-          <div aria-hidden className="relative h-80 mt-10">
+          <div aria-hidden className="relative h-80 mt-[8vh]">
             <div className="absolute left-0 top-6 [translate:calc(var(--x)*12px)_calc(var(--y)*8px)]">
               <ProblemsCard className="w-72 -rotate-[8deg] animate-rise [animation-duration:1s] [animation-delay:500ms]" />
             </div>
@@ -107,14 +110,14 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
         </div>
 
         <div className="w-full max-w-md mx-auto p-5 sm:p-9 rounded-[2rem] bg-background dark:bg-surface text-foreground shadow-[0_30px_80px_-20px_rgb(10_40_90/0.5)] animate-rise [animation-duration:0.8s]">
-          <nav aria-label="Sign in or create an account" className="mb-8 grid grid-cols-2 p-1 rounded-full bg-surface dark:bg-background">
+          <nav aria-label="Sign in or create an account" className="mb-8 grid grid-cols-2 p-1 rounded-xl bg-surface dark:bg-background">
             {(['login', 'register'] as const).map((page) => (
               <Link
                 key={page}
                 href={`/${page}${query}`}
                 aria-current={page === mode ? 'page' : undefined}
                 className={cn(
-                  'min-h-11 flex items-center justify-center rounded-full text-sm font-semibold transition-colors',
+                  'min-h-11 flex items-center justify-center rounded-lg text-[0.9375rem] font-semibold transition-colors',
                   page === mode ? 'bg-background dark:bg-surface-hover text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
                 )}
               >
@@ -155,13 +158,13 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
                   minLength={isRegister ? MIN_PASSWORD : undefined}
                   aria-describedby={isRegister ? 'password-hint' : undefined}
                   {...input('password')}
-                  className={cn(field, 'pr-14 dark:bg-background')}
+                  className={cn(field, 'pr-14')}
                 />
                 <button
                   type="button"
                   onClick={() => setIsShown(!isShown)}
                   aria-label={isShown ? 'Hide password' : 'Show password'}
-                  className="absolute right-0.5 inset-y-0 w-11 flex items-center justify-center rounded-2xl text-muted-foreground hover:text-foreground"
+                  className={cn(iconButton, 'absolute right-0 inset-y-0 hover:bg-transparent')}
                 >
                   {isShown ? <EyeOff aria-hidden className="w-5 h-5" /> : <Eye aria-hidden className="w-5 h-5" />}
                 </button>
@@ -181,7 +184,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
                 </p>
               )}
             </div>
-            <button type="submit" disabled={isBusy} className={cn(primaryButton, 'w-full min-h-13 text-base')}>
+            <button type="submit" disabled={isBusy} className={cn(primaryButton, largeButton, 'w-full')}>
               {isBusy ? text.busy : text.submit}
             </button>
           </form>

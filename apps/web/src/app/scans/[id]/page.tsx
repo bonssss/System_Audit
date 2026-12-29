@@ -4,6 +4,7 @@ import React, { use, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ScanIssue, Scores } from '@ai-scanner/shared';
 import { ScanProgressBar } from '@/components/layout/ScanProgressBar';
+import { SkyHeader } from '@/components/layout/SkyHeader';
 import { ErrorNote, Loading } from '@/components/layout/Status';
 import { RiskBars } from '@/components/scanner/RiskBars';
 import { DependencyTable } from '@/components/scanner/DependencyTable';
@@ -63,8 +64,8 @@ export default function ScanDetailPage({ params }: { params: Promise<{ id: strin
 
   if (!scan) {
     return (
-      <div className="flex-1 p-12 text-center max-w-md mx-auto space-y-4">
-        <h1 className="text-xl font-bold text-foreground">This scan can&apos;t be shown</h1>
+      <div className="flex-1 p-12 text-center max-w-xl mx-auto space-y-5">
+        <h1 className={pageTitle}>This scan can&apos;t be shown</h1>
         <p className="text-base text-muted-foreground">{loadError}</p>
         <div className="flex items-center justify-center gap-2 pt-2">
           <button
@@ -108,23 +109,23 @@ export default function ScanDetailPage({ params }: { params: Promise<{ id: strin
 
   return (
     <div className={cn(page, 'space-y-6')}>
-        <div className="flex flex-wrap items-end justify-between gap-5">
-          <div className="flex-1 basis-96 min-w-0">
-            <p className="mb-2 text-base text-muted-foreground">
-              <Link href={`/projects/${scan.project.id}`} className="font-semibold text-foreground hover:underline">
+        <SkyHeader
+          above={
+            <>
+              <Link href={`/projects/${scan.project.id}`} className="font-semibold underline underline-offset-4">
                 {scan.project.name}
               </Link>
               , scanned {new Date(scan.createdAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
-            </p>
-            <h1 className={pageTitle}>
-              {isCompleted ? scanHeadline(issues) : scan.status === 'FAILED' ? 'This scan failed' : 'Scan in progress'}
-            </h1>
-          </div>
-          <div className="flex gap-2">
-            {isCompleted && <ExportMenu scanId={scan.id} />}
-            <ScanAgainButton project={scan.project} onError={setActionError} />
-          </div>
-        </div>
+            </>
+          }
+          title={isCompleted ? scanHeadline(issues) : scan.status === 'FAILED' ? 'This scan failed' : 'Scan in progress'}
+          actions={
+            <>
+              {isCompleted && <ExportMenu scanId={scan.id} />}
+              <ScanAgainButton project={scan.project} onError={setActionError} />
+            </>
+          }
+        />
 
         {isCompleted && issues.some(isOpenFinding) && (
           <RiskBars
@@ -160,7 +161,7 @@ export default function ScanDetailPage({ params }: { params: Promise<{ id: strin
                   className={cn(
                     'min-h-12 -mb-px border-b-2 text-base font-semibold transition-colors',
                     activeTab === tab.id
-                      ? 'border-primary text-foreground'
+                      ? 'border-brand text-foreground'
                       : 'border-transparent text-muted-foreground hover:text-foreground'
                   )}
                 >

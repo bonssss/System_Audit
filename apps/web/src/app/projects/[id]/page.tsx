@@ -4,11 +4,12 @@ import React, { use, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ChevronRight } from 'lucide-react';
+import { SkyHeader } from '@/components/layout/SkyHeader';
 import { ErrorNote, Loading } from '@/components/layout/Status';
 import { GradeTile } from '@/components/scanner/GradeTile';
 import { ScanAgainButton } from '@/components/scanner/ScanAgainButton';
 import { api } from '@/lib/api';
-import { page, pageTitle, panel, secondaryButton } from '@/lib/ui';
+import { dangerButton, page, panel, secondaryButton, sectionTitle } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 
 const STATUS: Record<string, string> = { FAILED: 'Failed', RUNNING: 'In progress', PENDING: 'Waiting to start' };
@@ -52,18 +53,16 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
 
   return (
     <div className={cn(page, 'space-y-8')}>
-      <div className="flex flex-wrap items-end justify-between gap-5">
-        <div className="flex-1 basis-80 min-w-0">
-          <p className="mb-2 text-base text-muted-foreground break-all">{project.repositoryUrl || 'Uploaded code'}</p>
-          <h1 className={cn(pageTitle, 'break-words')}>{project.name}</h1>
-        </div>
-        <ScanAgainButton project={project} onError={setActionError} />
-      </div>
+      <SkyHeader
+        above={project.repositoryUrl || 'Uploaded code'}
+        title={project.name}
+        actions={<ScanAgainButton project={project} onError={setActionError} />}
+      />
 
       {actionError && <ErrorNote>{actionError}</ErrorNote>}
 
       <section className="space-y-3">
-        <h2 className="font-display text-3xl leading-tight text-foreground">Scans</h2>
+        <h2 className={sectionTitle}>Scans</h2>
         {project.scans.length === 0 ? (
           <p className={cn(panel, 'p-8 text-base text-muted-foreground')}>No scans yet.</p>
         ) : (
@@ -117,7 +116,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
               type="button"
               onClick={deleteProject}
               disabled={isDeleting}
-              className="min-h-11 px-5 rounded-full bg-rose-700 text-white text-sm font-semibold hover:bg-rose-800 disabled:opacity-50 transition-colors"
+              className={dangerButton}
             >
               {isDeleting ? 'Deleting...' : 'Delete project'}
             </button>

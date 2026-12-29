@@ -2,7 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { Severity } from '@ai-scanner/shared';
 import { DashboardStats } from '@/lib/dashboard-stats';
-import { panel } from '@/lib/ui';
+import { panel, sectionTitle, textLink } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { Key } from './TrendCharts';
 
@@ -71,7 +71,7 @@ export function Breakdown({ stats }: { stats: DashboardStats }) {
   return (
     <section aria-labelledby="breakdown" className="space-y-4">
       <div>
-        <h2 id="breakdown" className="font-display text-4xl leading-none text-foreground">
+        <h2 id="breakdown" className={sectionTitle}>
           Where you stand
         </h2>
         <p className="mt-2 text-base text-muted-foreground">From the newest scan of each project.</p>
@@ -120,7 +120,7 @@ export function Breakdown({ stats }: { stats: DashboardStats }) {
                 </li>
               ))}
             </ol>
-            <Link href="/rules" className="mt-6 min-h-11 inline-flex items-center text-base font-semibold text-foreground underline underline-offset-4">
+            <Link href="/rules" className={cn(textLink, 'mt-6')}>
               How to fix these
             </Link>
           </Card>

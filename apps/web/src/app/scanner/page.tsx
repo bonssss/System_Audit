@@ -7,7 +7,8 @@ import { ErrorNote } from '@/components/layout/Status';
 import { FindingsList } from '@/components/scanner/FindingsList';
 import { api } from '@/lib/api';
 import { scanHeadline } from '@/lib/finding-text';
-import { field, page, pageTitle, panel, primaryButton } from '@/lib/ui';
+import { field, page, panel, primaryButton } from '@/lib/ui';
+import { SkyHeader } from '@/components/layout/SkyHeader';
 import { cn } from '@/lib/utils';
 
 const PROJECT_NAME = 'Quick checks';
@@ -61,10 +62,7 @@ export default function QuickCheckPage() {
 
   return (
     <div className={cn(page, 'space-y-8')}>
-      <div>
-        <h1 className={pageTitle}>Check a piece of code</h1>
-        <p className="mt-3 text-lg text-muted-foreground">Paste one file. The file name tells the scanner which language it is.</p>
-      </div>
+      <SkyHeader title="Check a piece of code" note="Paste one file. The file name tells the scanner which language it is." />
 
       <form onSubmit={check} className="space-y-4">
         <div className="flex flex-wrap items-end gap-3">
@@ -93,7 +91,7 @@ export default function QuickCheckPage() {
           spellCheck={false}
           autoCapitalize="off"
           wrap="off"
-          className={cn(panel, 'block w-full p-4 sm:p-5 font-mono text-base sm:text-sm leading-relaxed text-foreground resize-y')}
+          className={cn(field, 'block p-4 sm:p-5 font-mono text-base sm:text-sm leading-relaxed text-foreground resize-y')}
         />
       </form>
 
