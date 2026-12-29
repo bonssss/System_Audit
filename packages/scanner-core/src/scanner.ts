@@ -1,7 +1,7 @@
 import {
   calculateProjectScores,
+  compareSeverity,
   ScanIssue,
-  ScanProgress,
   ScanResult,
   STANDARD_RULES,
 } from '@ai-scanner/shared';
@@ -28,10 +28,20 @@ function truncateLongLines(file: ProjectFileEntry): ProjectFileEntry {
   return { ...file, content: lines.map((line) => line.slice(0, MAX_LINE_LENGTH)).join('\n') };
 }
 
+// The analysis is line by line, so huge files (almost always generated) take very long.
+// Dependency manifests are still read in full.
+const MAX_ANALYZED_FILE_LENGTH = 1_000_000;
+
+// Beyond this a longer list helps nobody, and one generated file can produce over 100,000
+const MAX_FINDINGS = 5_000;
+
+// Scanning runs on the server's only thread; this lets other requests through
+const breathe = () => new Promise<void>((resolve) => setImmediate(resolve));
+const FILES_BETWEEN_BREAKS = 50;
+
 export interface ScanOptions {
   projectId: string;
   scanId?: string;
-  onProgress?: (progress: ScanProgress) => void;
 }
 
 export class ProjectScanner {
@@ -39,35 +49,21 @@ export class ProjectScanner {
 
   public async runScan(originalFiles: ProjectFileEntry[], options: ScanOptions): Promise<ScanResult> {
     const startTime = Date.now();
-    const files = originalFiles.map(truncateLongLines);
+    const files = originalFiles.filter((f) => f.content.length <= MAX_ANALYZED_FILE_LENGTH).map(truncateLongLines);
+    const skippedCount = originalFiles.length - files.length;
     const scanId = options.scanId || `scan-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
     const allIssues: ScanIssue[] = [];
-
-    const reportProgress = (step: number, total: number, name: string, msg: string) => {
-      if (options.onProgress) {
-        options.onProgress({
-          scanId,
-          currentStep: step,
-          totalSteps: total,
-          stepName: name,
-          percent: Math.round((step / total) * 100),
-          message: msg,
-          timestamp: new Date().toISOString(),
-        });
-      }
+    // Not push(...issues): spreading a very long list overflows the call stack
+    const addIssues = (issues: ScanIssue[]) => {
+      for (const issue of issues) allIssues.push(issue);
     };
 
-    const TOTAL_STEPS = 14;
-
-    // 1. Files & Structural parsing
-    reportProgress(1, TOTAL_STEPS, 'Project Discovery', `Ingesting and tokenizing ${files.length} project files...`);
-
-    // 2. Security & Secrets scanning
-    reportProgress(2, TOTAL_STEPS, 'Security & Secrets Scan', 'Running OWASP & CWE vulnerability analyzers...');
+    // 1. Security & Secrets scanning
     let dockerIssuesCount = 0;
     let k8sIssuesCount = 0;
 
-    for (const file of files) {
+    for (const [index, file] of files.entries()) {
+      if (index % FILES_BETWEEN_BREAKS === 0) await breathe();
       const secIssues = this.securityEngine.scanFile(file.content, file.path);
       for (const iss of secIssues) {
         if (iss.category === 'DOCKER') dockerIssuesCount++;
@@ -76,58 +72,58 @@ export class ProjectScanner {
       }
     }
 
-    // 3. Code Quality & Code Smells
-    reportProgress(3, TOTAL_STEPS, 'Code Quality Analysis', 'Detecting code smells, god classes, and duplication...');
+    // 2. Code Quality & Code Smells
+    await breathe();
     const qualityResult = analyzeCodeQuality(files);
-    allIssues.push(...qualityResult.issues);
+    addIssues(qualityResult.issues);
 
-    // 4. Complexity & Maintainability
-    reportProgress(4, TOTAL_STEPS, 'Complexity & Metrics', 'Computing cyclomatic & cognitive complexity metrics...');
+    // 3. Complexity & Maintainability
+    await breathe();
     const complexityResult = analyzeComplexity(files);
-    allIssues.push(...complexityResult.issues);
+    addIssues(complexityResult.issues);
 
-    // 5. Dependency & CVE Analysis
-    reportProgress(5, TOTAL_STEPS, 'Dependency Vulnerabilities', 'Parsing manifests and matching built-in advisories...');
+    // 4. Dependency & CVE Analysis
+    await breathe();
     const depResult = analyzeDependencies(originalFiles); // manifests may be minified JSON
-    allIssues.push(...depResult.issues);
+    addIssues(depResult.issues);
 
-    // 6. Performance Analysis
-    reportProgress(6, TOTAL_STEPS, 'Performance Audit', 'Scanning for N+1 queries, blocking I/O, and nested loops...');
+    // 5. Performance Analysis
+    await breathe();
     const perfResult = analyzePerformance(files);
-    allIssues.push(...perfResult.issues);
+    addIssues(perfResult.issues);
 
-    // 7. Architecture & Coupling
-    reportProgress(7, TOTAL_STEPS, 'Architecture & Graph', 'Building dependency graph and checking circular dependencies...');
+    // 6. Architecture & Coupling
+    await breathe();
     const archResult = analyzeArchitecture(files);
-    allIssues.push(...archResult.issues);
+    addIssues(archResult.issues);
 
-    // 8. API & Route Analysis
-    reportProgress(8, TOTAL_STEPS, 'API Surface Extraction', 'Extracting REST/GraphQL endpoints and checking auth gates...');
+    // 7. API & Route Analysis
+    await breathe();
     const apiResult = analyzeApis(files);
-    allIssues.push(...apiResult.issues);
+    addIssues(apiResult.issues);
 
-    // 9. Database & Index Analysis
-    reportProgress(9, TOTAL_STEPS, 'Database & ORM Audit', 'Inspecting entities, relationships, and missing foreign key indexes...');
+    // 8. Database & Index Analysis
+    await breathe();
     const dbResult = analyzeDatabase(files);
-    allIssues.push(...dbResult.issues);
+    addIssues(dbResult.issues);
 
-    // 10. Testing & Coverage Check
-    reportProgress(10, TOTAL_STEPS, 'Test Suite Evaluation', 'Analyzing test suites, coverage ratios, and skipped tests...');
+    // 9. Testing & Coverage Check
+    await breathe();
     const testResult = analyzeTests(files);
-    allIssues.push(...testResult.issues);
+    addIssues(testResult.issues);
 
-    // 11. Documentation & Debt Tracker
-    reportProgress(11, TOTAL_STEPS, 'Documentation & Tech Debt', 'Checking README completeness, docstrings, and TODO/FIXME markers...');
+    // 10. Documentation & Debt Tracker
+    await breathe();
     const docResult = analyzeDocumentation(files);
-    allIssues.push(...docResult.issues);
+    addIssues(docResult.issues);
 
-    // 12. Git & Repository Health
-    reportProgress(12, TOTAL_STEPS, 'Repository Health', 'Checking repository configuration...');
+    // 11. Git & Repository Health
+    await breathe();
     const gitResult = analyzeRepositoryHealth(files);
-    allIssues.push(...gitResult.issues);
+    addIssues(gitResult.issues);
 
-    // 13. Project Statistics Aggregation
-    reportProgress(13, TOTAL_STEPS, 'Metric Aggregation', 'Aggregating lines of code and language distribution...');
+    // 12. Project Statistics Aggregation
+    await breathe();
     const statsResult = analyzeProjectStatistics(
       files,
       complexityResult.cyclomaticComplexity,
@@ -139,11 +135,29 @@ export class ProjectScanner {
     statsResult.metrics.duplicatePercentage = qualityResult.duplicatePercentage;
     statsResult.metrics.deadCodeInstances = qualityResult.deadCodeInstances;
 
-    // 14. Scoring & AI Remediation Enrichment
-    reportProgress(14, TOTAL_STEPS, 'Scoring & Synthesis', 'Synthesizing overall project score and grade...');
+    // 13. Scoring & AI Remediation Enrichment
+    await breathe();
+
+    // Scores count every finding; only the list that is kept gets shortened
+    const scores = calculateProjectScores(allIssues, {
+      hasReadme: docResult.hasReadme,
+      hasTests: testResult.hasTests,
+      maintainabilityIndex: complexityResult.maintainabilityIndex,
+    });
+    const keptIssues = allIssues.length > MAX_FINDINGS ? [...allIssues].sort(compareSeverity).slice(0, MAX_FINDINGS) : allIssues;
+
+    const notices: string[] = [];
+    if (skippedCount > 0) {
+      notices.push(`${skippedCount} ${skippedCount === 1 ? 'file was' : 'files were'} too large to check (over 1 MB).`);
+    }
+    if (keptIssues.length < allIssues.length) {
+      notices.push(
+        `This scan found ${allIssues.length.toLocaleString('en')} problems. Only the ${MAX_FINDINGS.toLocaleString('en')} most serious are listed.`
+      );
+    }
 
     // Enrich issues with remediation metadata from rule catalog
-    for (const issue of allIssues) {
+    for (const issue of keptIssues) {
       const rule = STANDARD_RULES[issue.ruleId];
       if (rule && !issue.remediation) {
         issue.remediation = {
@@ -161,12 +175,6 @@ export class ProjectScanner {
       }
     }
 
-    const scores = calculateProjectScores(allIssues, {
-      hasReadme: docResult.hasReadme,
-      hasTests: testResult.hasTests,
-      maintainabilityIndex: complexityResult.maintainabilityIndex,
-    });
-
     const durationMs = Date.now() - startTime;
 
     return {
@@ -178,7 +186,8 @@ export class ProjectScanner {
       scores,
       metrics: statsResult.metrics,
       languages: statsResult.languages,
-      issues: allIssues,
+      issues: keptIssues,
+      notices,
       dependencies: depResult.dependencies,
       architecture: archResult.architecture,
       apiEndpoints: apiResult.endpoints,

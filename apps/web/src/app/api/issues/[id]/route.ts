@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { canAccessProject, getCurrentUser } from '@/lib/auth';
 import { ISSUE_STATUSES } from '@ai-scanner/shared';
+import { errorResponse, LIMITS, readJsonLimited } from '@/lib/request-limits';
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -11,8 +12,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     }
 
     const { id } = await params;
-    const body = await req.json();
-    const { status } = body;
+    const body = await readJsonLimited(req, LIMITS.authBodyBytes);
+    const status = body?.status;
     if (!ISSUE_STATUSES.includes(status)) {
       return NextResponse.json({ success: false, error: `Status must be one of ${ISSUE_STATUSES.join(', ')}` }, { status: 400 });
     }
@@ -42,8 +43,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     });
 
     return NextResponse.json({ success: true, data: issue });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+  } catch (err) {
+    return errorResponse(err);
   }
 }
 

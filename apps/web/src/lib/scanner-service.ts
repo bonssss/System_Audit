@@ -1,45 +1,10 @@
 import { ProjectScanner, ProjectFileEntry } from '@ai-scanner/scanner-core';
-import { ScanProgress, ScanResult } from '@ai-scanner/shared';
+import { ScanResult } from '@ai-scanner/shared';
 import { generateJsonReport } from '@ai-scanner/reports';
 import { db } from './db';
 import { logger } from './logger';
 import { HttpError, LIMITS, tooLarge } from './request-limits';
 import JSZip from 'jszip';
-
-// In-memory active scan progress tracker for real-time SSE streaming
-const activeScanProgress = new Map<string, ScanProgress>();
-const scanProgressListeners = new Map<string, Set<(progress: ScanProgress) => void>>();
-
-export function subscribeToScanProgress(scanId: string, listener: (progress: ScanProgress) => void) {
-  if (!scanProgressListeners.has(scanId)) {
-    scanProgressListeners.set(scanId, new Set());
-  }
-  scanProgressListeners.get(scanId)?.add(listener);
-
-  // Send current state if available
-  const current = activeScanProgress.get(scanId);
-  if (current) {
-    listener(current);
-  }
-
-  return () => {
-    scanProgressListeners.get(scanId)?.delete(listener);
-  };
-}
-
-export function updateScanProgress(progress: ScanProgress) {
-  activeScanProgress.set(progress.scanId, progress);
-  const listeners = scanProgressListeners.get(progress.scanId);
-  if (listeners) {
-    for (const listener of listeners) {
-      try {
-        listener(progress);
-      } catch (err) {
-        logger.error({ err }, 'Error notifying progress listener');
-      }
-    }
-  }
-}
 
 /**
  * Sanitize string for PostgreSQL UTF-8 text columns (removes null byte \0 which causes Postgres error 22021)
@@ -124,174 +89,166 @@ export async function extractZipFiles(buffer: Buffer): Promise<ProjectFileEntry[
   return files;
 }
 
-export async function executeProjectScan(
-  projectId: string,
-  files: ProjectFileEntry[],
-  existingScanId?: string
-): Promise<ScanResult> {
-  const scanner = new ProjectScanner();
+const ISSUES_PER_INSERT = 1_000;
+const FILE_RECORDS = 100;
+/** Longer than any host lets a scan run, so a scan still running after this was cut off */
+const STUCK_AFTER_MS = 15 * 60 * 1000;
 
-  // Create or retrieve Scan record in DB
-  const scanRecord = existingScanId
-    ? await db.scan.update({
-        where: { id: existingScanId },
-        data: { status: 'RUNNING' },
-      })
-    : await db.scan.create({
-        data: {
-          projectId,
-          status: 'RUNNING',
-        },
-      });
+/** Marks scans as failed when the server stopped in the middle of them. Otherwise they would run forever. */
+export async function failStuckScans(userId: string): Promise<void> {
+  await db.scan.updateMany({
+    where: { status: { in: ['PENDING', 'RUNNING'] }, createdAt: { lt: new Date(Date.now() - STUCK_AFTER_MS) }, project: { userId } },
+    data: { status: 'FAILED', errorMessage: 'The scan took too long and was stopped. Try a smaller project.' },
+  });
+}
 
-  const scanId = scanRecord.id;
+type FindingIdentity = { ruleId: string; filePath: string; title: string; snippet: string | null };
+// Without the line number, which changes whenever code above it does
+const findingKey = (f: FindingIdentity) => JSON.stringify([f.ruleId, f.filePath, f.snippet || f.title]);
+
+/**
+ * Findings marked "Not a problem" in the project's previous scan, so the answer has to be given
+ * only once. "Fixed" is not carried over: a finding that is still found was not fixed.
+ */
+async function loadDismissed(projectId: string): Promise<Map<string, string>> {
+  const previous = await db.scan.findFirst({
+    where: { projectId, status: 'COMPLETED' },
+    orderBy: { createdAt: 'desc' },
+    select: {
+      issues: {
+        where: { status: { in: ['FALSE_POSITIVE', 'MUTED'] } },
+        select: { ruleId: true, filePath: true, title: true, snippet: true, status: true },
+      },
+    },
+  });
+  return new Map(previous?.issues.map((i) => [findingKey(i), i.status]));
+}
+
+export async function executeProjectScan(projectId: string, files: ProjectFileEntry[]): Promise<ScanResult> {
+  const { id: scanId } = await db.scan.create({ data: { projectId, status: 'RUNNING' } });
 
   try {
-    const scanResult = await scanner.runScan(files, {
-      projectId,
-      scanId,
-      onProgress: (progress) => {
-        updateScanProgress({ ...progress, scanId });
-      },
-    });
+    const result = await new ProjectScanner().runScan(files, { projectId, scanId });
+    const { scores, metrics } = result;
+    const dismissed = await loadDismissed(projectId);
 
-    // Update database scan record with scores
-    await db.scan.update({
-      where: { id: scanId },
-      data: {
-        status: 'COMPLETED',
-        durationMs: scanResult.durationMs,
-        overallScore: scanResult.scores.overall,
-        grade: scanResult.scores.grade,
-        securityScore: scanResult.scores.security,
-        qualityScore: scanResult.scores.quality,
-        perfScore: scanResult.scores.performance,
-        archScore: scanResult.scores.architecture,
-        maintainabilityScore: scanResult.scores.maintainability,
-        docScore: scanResult.scores.documentation,
-        testScore: scanResult.scores.testing,
-        completedAt: new Date(),
-      },
+    const issues = result.issues.map((iss) => {
+      const row = {
+        scanId,
+        ruleId: cleanUtf8(iss.ruleId),
+        title: cleanUtf8(iss.title),
+        description: cleanUtf8(iss.description),
+        category: cleanUtf8(iss.category),
+        severity: cleanUtf8(iss.severity),
+        filePath: cleanUtf8(iss.location.filePath),
+        startLine: iss.location.startLine,
+        endLine: iss.location.endLine,
+        snippet: cleanUtf8(iss.location.snippet),
+        cwe: iss.cwe ? cleanUtf8(iss.cwe) : null,
+        owaspCategory: iss.owaspCategory ? cleanUtf8(iss.owaspCategory) : null,
+        remediationJson: iss.remediation ? cleanUtf8(JSON.stringify(iss.remediation)) : null,
+      };
+      return { ...row, status: dismissed.get(findingKey(row)) ?? 'OPEN' };
     });
+    for (let i = 0; i < issues.length; i += ISSUES_PER_INSERT) {
+      await db.issue.createMany({ data: issues.slice(i, i + ISSUES_PER_INSERT) });
+    }
 
-    // Update project latest stats
-    await db.project.update({
-      where: { id: projectId },
-      data: {
-        latestScore: scanResult.scores.overall,
-        latestGrade: scanResult.scores.grade,
-        updatedAt: new Date(),
-      },
-    });
-
-    // Save statistics
     await db.statistics.create({
       data: {
         scanId,
-        totalFiles: scanResult.metrics.totalFiles,
-        totalFolders: scanResult.metrics.totalFolders,
-        totalLines: scanResult.metrics.totalLines,
-        codeLines: scanResult.metrics.codeLines,
-        blankLines: scanResult.metrics.blankLines,
-        commentLines: scanResult.metrics.commentLines,
-        commentPercentage: scanResult.metrics.commentPercentage,
-        classesCount: scanResult.metrics.classesCount,
-        functionsCount: scanResult.metrics.functionsCount,
-        interfacesCount: scanResult.metrics.interfacesCount,
-        cyclomaticComplexity: scanResult.metrics.cyclomaticComplexity,
-        cognitiveComplexity: scanResult.metrics.cognitiveComplexity,
-        maintainabilityIndex: scanResult.metrics.maintainabilityIndex,
-        duplicateLinesCount: scanResult.metrics.duplicateLinesCount,
-        duplicatePercentage: scanResult.metrics.duplicatePercentage,
-        deadCodeInstances: scanResult.metrics.deadCodeInstances,
+        totalFiles: metrics.totalFiles,
+        totalFolders: metrics.totalFolders,
+        totalLines: metrics.totalLines,
+        codeLines: metrics.codeLines,
+        blankLines: metrics.blankLines,
+        commentLines: metrics.commentLines,
+        commentPercentage: metrics.commentPercentage,
+        classesCount: metrics.classesCount,
+        functionsCount: metrics.functionsCount,
+        interfacesCount: metrics.interfacesCount,
+        cyclomaticComplexity: metrics.cyclomaticComplexity,
+        cognitiveComplexity: metrics.cognitiveComplexity,
+        maintainabilityIndex: metrics.maintainabilityIndex,
+        duplicateLinesCount: metrics.duplicateLinesCount,
+        duplicatePercentage: metrics.duplicatePercentage,
+        deadCodeInstances: metrics.deadCodeInstances,
       },
     });
 
-    // Save languages
-    for (const lang of scanResult.languages) {
-      await db.languageMetric.create({
-        data: {
-          scanId,
-          language: cleanUtf8(lang.language),
-          filesCount: lang.filesCount,
-          linesOfCode: lang.linesOfCode,
-          blankLines: lang.blankLines,
-          commentLines: lang.commentLines,
-          percentage: lang.percentage,
-          color: cleanUtf8(lang.color),
-        },
-      });
-    }
+    await db.languageMetric.createMany({
+      data: result.languages.map((lang) => ({
+        scanId,
+        language: cleanUtf8(lang.language),
+        filesCount: lang.filesCount,
+        linesOfCode: lang.linesOfCode,
+        blankLines: lang.blankLines,
+        commentLines: lang.commentLines,
+        percentage: lang.percentage,
+        color: cleanUtf8(lang.color),
+      })),
+    });
 
-    // Save issues
-    for (const iss of scanResult.issues) {
-      await db.issue.create({
-        data: {
-          scanId,
-          ruleId: cleanUtf8(iss.ruleId),
-          title: cleanUtf8(iss.title),
-          description: cleanUtf8(iss.description),
-          category: cleanUtf8(iss.category),
-          severity: cleanUtf8(iss.severity),
-          filePath: cleanUtf8(iss.location.filePath),
-          startLine: iss.location.startLine,
-          endLine: iss.location.endLine,
-          snippet: cleanUtf8(iss.location.snippet || ''),
-          cwe: iss.cwe ? cleanUtf8(iss.cwe) : null,
-          owaspCategory: iss.owaspCategory ? cleanUtf8(iss.owaspCategory) : null,
-          remediationJson: iss.remediation ? cleanUtf8(JSON.stringify(iss.remediation)) : null,
-          status: 'OPEN',
-        },
-      });
-    }
+    await db.dependency.createMany({
+      data: result.dependencies.map((dep) => ({
+        scanId,
+        name: cleanUtf8(dep.name),
+        currentVersion: cleanUtf8(dep.currentVersion),
+        license: cleanUtf8(dep.license || 'Unknown'),
+        isDirect: dep.isDirect,
+        ecosystem: cleanUtf8(dep.ecosystem),
+        vulnerabilitiesJson: cleanUtf8(JSON.stringify(dep.vulnerabilities)),
+      })),
+    });
 
-    // Save dependencies
-    for (const dep of scanResult.dependencies) {
-      await db.dependency.create({
-        data: {
-          scanId,
-          name: cleanUtf8(dep.name),
-          currentVersion: cleanUtf8(dep.currentVersion),
-          license: cleanUtf8(dep.license || 'Unknown'),
-          isDirect: dep.isDirect,
-          ecosystem: cleanUtf8(dep.ecosystem),
-          vulnerabilitiesJson: cleanUtf8(JSON.stringify(dep.vulnerabilities)),
-        },
-      });
-    }
-
-    // Save file records
-    for (const file of files.slice(0, 100)) {
-      await db.fileRecord.create({
-        data: {
-          scanId,
-          filePath: cleanUtf8(file.path),
-          linesCount: file.content.split(/\r?\n/).length,
-          fileSize: file.size,
-          language: cleanUtf8(file.path.split('.').pop() || 'txt'),
-        },
-      });
-    }
+    await db.fileRecord.createMany({
+      data: files.slice(0, FILE_RECORDS).map((file) => ({
+        scanId,
+        filePath: cleanUtf8(file.path),
+        linesCount: file.content.split(/\r?\n/).length,
+        fileSize: file.size,
+        language: cleanUtf8(file.path.split('.').pop() || 'txt'),
+      })),
+    });
 
     // Only the JSON report is stored: it holds data that is not in other tables.
     // HTML, PDF and CSV are generated when downloaded.
     await db.report.create({
-      data: { scanId, format: 'JSON', content: cleanUtf8(generateJsonReport(scanResult)) },
+      data: { scanId, format: 'JSON', content: cleanUtf8(generateJsonReport(result)) },
     });
 
-    return {
-      ...scanResult,
-      id: scanId,
-    };
-  } catch (error: any) {
-    logger.error({ error, scanId }, 'Project scan execution failed');
-    await db.scan.update({
-      where: { id: scanId },
-      data: {
-        status: 'FAILED',
-        errorMessage: cleanUtf8(error.message || 'Unknown scan failure'),
-      },
-    });
-    throw error;
+    // Last, so a scan is never shown as completed while its results are still being saved
+    await db.$transaction([
+      db.scan.update({
+        where: { id: scanId },
+        data: {
+          status: 'COMPLETED',
+          durationMs: result.durationMs,
+          overallScore: scores.overall,
+          grade: scores.grade,
+          securityScore: scores.security,
+          qualityScore: scores.quality,
+          perfScore: scores.performance,
+          archScore: scores.architecture,
+          maintainabilityScore: scores.maintainability,
+          docScore: scores.documentation,
+          testScore: scores.testing,
+          completedAt: new Date(),
+        },
+      }),
+      db.project.update({
+        where: { id: projectId },
+        data: { latestScore: scores.overall, latestGrade: scores.grade, updatedAt: new Date() },
+      }),
+    ]);
+
+    return { ...result, id: scanId };
+  } catch (err) {
+    logger.error({ err, scanId }, 'Project scan failed');
+    // Shown to the user, so it must not contain internal details
+    await db.scan
+      .update({ where: { id: scanId }, data: { status: 'FAILED', errorMessage: 'Something went wrong on our side. Try the scan again.' } })
+      .catch((e) => logger.error({ err: e, scanId }, 'Could not mark the scan as failed'));
+    throw err;
   }
 }

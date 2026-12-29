@@ -48,6 +48,8 @@ model Project {
   user           User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
   scans          Scan[]
   repositories   Repository[]
+
+  @@index([userId])
 }
 
 model Repository {
@@ -85,6 +87,8 @@ model Scan {
   dependencies        Dependency[]
   files               FileRecord[]
   languages           LanguageMetric[]
+
+  @@index([projectId, createdAt])
 }
 
 model Issue {
@@ -105,6 +109,8 @@ model Issue {
   status          String   @default("OPEN") // OPEN, CONFIRMED, RESOLVED, FALSE_POSITIVE, MUTED
   createdAt       DateTime @default(now())
   scan            Scan     @relation(fields: [scanId], references: [id], onDelete: Cascade)
+
+  @@index([scanId])
 }
 
 model Statistics {
@@ -142,6 +148,8 @@ model Dependency {
   vulnerabilitiesJson String? // Serialized list of CVEs
   createdAt        DateTime @default(now())
   scan             Scan     @relation(fields: [scanId], references: [id], onDelete: Cascade)
+
+  @@index([scanId])
 }
 
 model FileRecord {
@@ -152,6 +160,8 @@ model FileRecord {
   fileSize   Int      @default(0)
   language   String?
   scan       Scan     @relation(fields: [scanId], references: [id], onDelete: Cascade)
+
+  @@index([scanId])
 }
 
 model LanguageMetric {
@@ -165,6 +175,8 @@ model LanguageMetric {
   percentage   Int      @default(0)
   color        String   @default("#6366f1")
   scan         Scan     @relation(fields: [scanId], references: [id], onDelete: Cascade)
+
+  @@index([scanId])
 }
 
 model Report {
@@ -175,6 +187,8 @@ model Report {
   content     String?  // Stored for direct download or cached
   createdAt   DateTime @default(now())
   scan        Scan     @relation(fields: [scanId], references: [id], onDelete: Cascade)
+
+  @@index([scanId])
 }
 
 model AuditLog {

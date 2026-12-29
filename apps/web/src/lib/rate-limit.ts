@@ -12,7 +12,8 @@ export const RATE_LIMITS = {
   loginIp: { max: 50, windowSeconds: 15 * MINUTE },
   registerIp: { max: 10, windowSeconds: HOUR },
   scanUser: { max: 30, windowSeconds: HOUR },
-  aiUser: { max: 60, windowSeconds: HOUR },
+  /** Password checks by someone already signed in */
+  passwordUser: { max: 10, windowSeconds: 15 * MINUTE },
 } as const;
 
 type RateLimitName = keyof typeof RATE_LIMITS;

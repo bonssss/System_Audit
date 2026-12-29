@@ -1,57 +1,28 @@
-# Multi-stage Dockerfile for AI Project Scanner
-FROM node:20-alpine AS base
+FROM node:24-alpine AS base
 WORKDIR /app
-RUN apk add --no-cache libc6-compat git
+ENV NEXT_TELEMETRY_DISABLED=1
+# Prisma needs OpenSSL
+RUN apk add --no-cache openssl
 
-# Install dependencies
-FROM base AS deps
-WORKDIR /app
-COPY package.json package-lock.json* ./
+FROM base AS build
+COPY package.json package-lock.json ./
 COPY apps/web/package.json ./apps/web/
 COPY packages/shared/package.json ./packages/shared/
 COPY packages/parser/package.json ./packages/parser/
 COPY packages/security/package.json ./packages/security/
 COPY packages/scanner-core/package.json ./packages/scanner-core/
-COPY packages/ai/package.json ./packages/ai/
 COPY packages/reports/package.json ./packages/reports/
-
-# Install dependencies with --ignore-scripts to avoid postinstall before schema is copied
-RUN npm install --ignore-scripts
-
-# Build packages and Next.js app
-FROM base AS builder
-WORKDIR /app
-COPY --from=deps /app/node_modules ./node_modules
+# The postinstall script needs the Prisma schema, which is copied below
+RUN npm ci --ignore-scripts
 COPY . .
-
-ENV NEXT_TELEMETRY_DISABLED 1
-ENV NODE_ENV production
-
-RUN npm run prisma:generate --workspace=@ai-scanner/web || true
 RUN npm run build
 
-# Production runner image
-FROM node:20-alpine AS runner
-WORKDIR /app
-
-ENV NODE_ENV production
-ENV NEXT_TELEMETRY_DISABLED 1
-ENV PORT 3000
-ENV HOSTNAME "0.0.0.0"
-
-RUN addgroup --system --gid 1001 nodejs
-RUN adduser --system --uid 1001 nextjs
-
-COPY --from=builder /app/package.json ./package.json
-COPY --from=builder /app/apps/web/package.json ./apps/web/package.json
-COPY --from=builder /app/apps/web/public ./apps/web/public
-COPY --from=builder /app/apps/web/prisma ./apps/web/prisma
-COPY --from=builder --chown=nextjs:nodejs /app/apps/web/.next ./apps/web/.next
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/packages ./packages
-
-USER nextjs
-
+FROM base AS runner
+ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0
+COPY --from=build --chown=node:node /app ./
+USER node
 EXPOSE 3000
-
-CMD ["sh", "-c", "npx prisma db push --schema=apps/web/prisma/schema.prisma && npm run start"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s \
+  CMD wget -q -O /dev/null http://127.0.0.1:3000/login || exit 1
+# db push only adds what is missing and stops if a change would lose data
+CMD ["sh", "-c", "npx prisma db push --skip-generate --schema=apps/web/prisma/schema.prisma && npm run start"]

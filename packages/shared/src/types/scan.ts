@@ -1,5 +1,3 @@
-import { z } from 'zod';
-
 /** Most severe first */
 export const SEVERITIES = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'] as const;
 
@@ -194,20 +192,12 @@ export interface ScanResult {
   metrics: ProjectMetrics;
   languages: LanguageStat[];
   issues: ScanIssue[];
+  /** What the reader should know about gaps in this scan, such as skipped files */
+  notices?: string[];
   dependencies: DependencyItem[];
   architecture: ArchitectureAnalysis;
   apiEndpoints: ApiEndpoint[];
   databaseModels: DatabaseModel[];
   dockerIssuesCount: number;
   k8sIssuesCount: number;
-}
-
-export interface ScanProgress {
-  scanId: string;
-  currentStep: number;
-  totalSteps: number;
-  stepName: string;
-  percent: number;
-  message: string;
-  timestamp: string;
 }

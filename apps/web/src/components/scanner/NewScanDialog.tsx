@@ -8,6 +8,9 @@ import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { field, iconButton, primaryButton, secondaryButton } from '@/lib/ui';
 
+// Depends on the host, see next.config.ts
+const MAX_UPLOAD_MB = Number(process.env.MAX_UPLOAD_MB);
+
 interface NewScanDialogProps {
   isOpen: boolean;
   onClose: () => void;
@@ -34,6 +37,10 @@ export function NewScanDialog({ isOpen, onClose, projectId }: NewScanDialogProps
     if (!chosen) return;
     if (!/\.zip$/i.test(chosen.name)) {
       setError('Choose a .zip file.');
+      return;
+    }
+    if (chosen.size > MAX_UPLOAD_MB * 1024 * 1024) {
+      setError(`That file is over ${MAX_UPLOAD_MB} MB. Scan the project from its GitHub link instead.`);
       return;
     }
     setError('');
@@ -135,7 +142,7 @@ export function NewScanDialog({ isOpen, onClose, projectId }: NewScanDialogProps
         >
           <FileArchive aria-hidden className="w-6 h-6 text-muted-foreground" />
           <span className="max-w-full text-base font-medium break-words">{file ? file.name : 'Or drop a .zip here, or click to choose'}</span>
-          {!file && <span className="text-sm text-muted-foreground">Up to 50 MB</span>}
+          {!file && <span className="text-sm text-muted-foreground">Up to {MAX_UPLOAD_MB} MB</span>}
           <input
             type="file"
             accept=".zip"

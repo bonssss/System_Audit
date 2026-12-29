@@ -1,25 +1,42 @@
-import { NextResponse } from 'next/server';
-import { getCurrentUser, AUTH_COOKIE_NAME } from '@/lib/auth';
+import { NextRequest, NextResponse } from 'next/server';
+import { clearSessionCookie, confirmPassword, getCurrentUser } from '@/lib/auth';
+import { db } from '@/lib/db';
+import { errorResponse, LIMITS, readJsonLimited } from '@/lib/request-limits';
 
 export async function GET() {
-  const user = await getCurrentUser();
+  try {
+    const user = await getCurrentUser();
+    if (user) return NextResponse.json({ success: true, user });
 
-  if (!user) {
     const response = NextResponse.json({ success: false, user: null }, { status: 401 });
-    // Clear dead / expired cookie from client
-    response.cookies.set({
-      name: AUTH_COOKIE_NAME,
-      value: '',
-      httpOnly: true,
-      expires: new Date(0),
-      path: '/',
-    });
+    clearSessionCookie(response);
     return response;
+  } catch (err) {
+    return errorResponse(err);
   }
-
-  return NextResponse.json({
-    success: true,
-    user,
-  });
 }
 
+/** Deletes the account and everything in it */
+export async function DELETE(req: NextRequest) {
+  try {
+    const user = await getCurrentUser();
+    if (!user) {
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const body = await readJsonLimited(req, LIMITS.authBodyBytes);
+    await confirmPassword(user.id, String(body?.password ?? ''));
+
+    // Deleting only the user would keep their projects, without an owner
+    await db.$transaction([
+      db.project.deleteMany({ where: { userId: user.id } }),
+      db.user.delete({ where: { id: user.id } }),
+    ]);
+
+    const response = NextResponse.json({ success: true });
+    clearSessionCookie(response);
+    return response;
+  } catch (err) {
+    return errorResponse(err);
+  }
+}

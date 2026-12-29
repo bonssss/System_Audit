@@ -1,7 +1,8 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { CreateProjectSchema } from '@ai-scanner/shared';
 import { getCurrentUser } from '@/lib/auth';
+import { failStuckScans } from '@/lib/scanner-service';
+import { errorResponse } from '@/lib/request-limits';
 
 export async function GET() {
   try {
@@ -10,10 +11,10 @@ export async function GET() {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
 
-    const where = { userId: user.id };
+    await failStuckScans(user.id);
 
     const projects = await db.project.findMany({
-      where,
+      where: { userId: user.id },
       orderBy: { updatedAt: 'desc' },
       include: {
         _count: { select: { scans: true } },
@@ -59,35 +60,7 @@ export async function GET() {
     });
 
     return NextResponse.json({ success: true, data: formatted });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+  } catch (err) {
+    return errorResponse(err);
   }
 }
-
-export async function POST(req: NextRequest) {
-  try {
-    const user = await getCurrentUser();
-    if (!user) {
-      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
-    }
-
-    const body = await req.json();
-    const validated = CreateProjectSchema.parse(body);
-
-    const project = await db.project.create({
-      data: {
-        name: validated.name,
-        description: validated.description,
-        repositoryUrl: validated.repositoryUrl || null,
-        defaultBranch: validated.branch,
-        sourceType: validated.sourceType,
-        userId: user.id,
-      },
-    });
-
-    return NextResponse.json({ success: true, data: project }, { status: 201 });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message }, { status: 400 });
-  }
-}
-

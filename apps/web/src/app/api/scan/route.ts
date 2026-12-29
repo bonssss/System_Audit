@@ -3,8 +3,7 @@ import { db } from '@/lib/db';
 import { executeProjectScan, extractZipFiles } from '@/lib/scanner-service';
 import { downloadGitRepository } from '@/lib/git-downloader';
 import { enforceRateLimit } from '@/lib/rate-limit';
-import { HttpError, httpErrorResponse, LIMITS, readBodyLimited, readJsonLimited } from '@/lib/request-limits';
-import { SAMPLE_PROJECTS } from '@/lib/sample-projects';
+import { HttpError, errorResponse, LIMITS, readBodyLimited, readJsonLimited } from '@/lib/request-limits';
 import { canAccessProject, getCurrentUser } from '@/lib/auth';
 import { ProjectFileEntry } from '@ai-scanner/scanner-core';
 import { z } from 'zod';
@@ -76,7 +75,6 @@ export async function POST(req: NextRequest) {
       projectId = body.projectId;
       const gitUrl = body.gitUrl;
       const projectName = body.projectName;
-      const sampleId = body.sampleId;
 
       if (projectId && projectId !== 'sandbox') {
         const existingProj = await db.project.findUnique({
@@ -114,25 +112,6 @@ export async function POST(req: NextRequest) {
           });
           projectId = proj.id;
         }
-      } else if (sampleId) {
-        const sample = SAMPLE_PROJECTS.find((s) => s.id === sampleId);
-        if (!sample) {
-          return NextResponse.json({ success: false, error: 'Sample project not found' }, { status: 404 });
-        }
-
-        if (!projectId) {
-          const proj = await db.project.create({
-            data: {
-              name: sample.name,
-              description: sample.description,
-              sourceType: 'LOCAL',
-              userId: userId,
-            },
-          });
-          projectId = proj.id;
-        }
-
-        files = sample.files;
       } else if (body.files && Array.isArray(body.files)) {
         const parsedFiles = SourceFilesSchema.safeParse(body.files);
         if (!parsedFiles.success) {
@@ -173,10 +152,8 @@ export async function POST(req: NextRequest) {
         issuesCount: scanResult.issues.length,
       },
     });
-  } catch (err: any) {
-    const known = httpErrorResponse(err);
-    if (known) return known;
-    return NextResponse.json({ success: false, error: err.message || 'Scan execution failed' }, { status: 500 });
+  } catch (err) {
+    return errorResponse(err);
   }
 }
 

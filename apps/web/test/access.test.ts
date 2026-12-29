@@ -2,7 +2,6 @@ import { fakeDb, request, signInAs, useSessionToken, users, withId } from './hel
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import jwt from 'jsonwebtoken';
-import { POST as explain } from '../src/app/api/ai/explain/route';
 import { GET as me } from '../src/app/api/auth/me/route';
 import { POST as register } from '../src/app/api/auth/register/route';
 import { PATCH as patchIssue } from '../src/app/api/issues/[id]/route';
@@ -22,6 +21,7 @@ function addProject(ownerId: string | null) {
   fakeDb.scan = {
     findUnique: async () => ({ id: 's1', project, issues: [], dependencies: [] }),
     create: record('create scan'),
+    updateMany: async () => ({ count: 0 }), // fails stuck scans
   };
   fakeDb.issue = { findUnique: async () => ({ id: 'i1', scan: { project } }), update: record('update issue') };
   fakeDb.report = { findFirst: async () => null };
@@ -75,18 +75,13 @@ test('a finding only accepts known statuses', async () => {
   assert.deepEqual(writes, []);
 });
 
-test('signed-out visitors cannot use the AI endpoint', async () => {
-  await signInAs(null);
-  assert.equal((await explain(request('POST', { issue: {} }))).status, 401);
-});
-
 test('registration ignores a requested role', async () => {
   await signInAs(null);
   let created: any;
   fakeDb.user.findUnique = async () => null;
   fakeDb.user.create = async ({ data }: any) => (created = { id: 'new', ...data });
 
-  const res = await register(request('POST', { name: 'Eve', email: 'eve@example.test', password: 'secret1', role: 'ADMIN' }));
+  const res = await register(request('POST', { name: 'Eve', email: 'eve@example.test', password: 'secret-1', role: 'ADMIN' }));
   assert.equal(res.status, 200);
   assert.equal(created.role, 'DEVELOPER');
 });

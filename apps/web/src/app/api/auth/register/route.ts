@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { hashPassword, signToken, AUTH_COOKIE_NAME } from '@/lib/auth';
+import { hashPassword, newPasswordSchema, setSessionCookie } from '@/lib/auth';
 import { clientIp, enforceRateLimit } from '@/lib/rate-limit';
-import { httpErrorResponse, LIMITS, readJsonLimited } from '@/lib/request-limits';
+import { errorResponse, LIMITS, readJsonLimited } from '@/lib/request-limits';
 import { z } from 'zod';
 
 const registerSchema = z.object({
-  name: z.string().min(2, 'Name must be at least 2 characters'),
+  name: z.string().trim().min(2, 'Name must be at least 2 characters').max(100, 'Name must be at most 100 characters'),
   email: z.string().email('Invalid email address'),
-  password: z.string().min(6, 'Password must be at least 6 characters'),
+  password: newPasswordSchema,
 });
 
 export async function POST(req: NextRequest) {
@@ -50,13 +50,6 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    const token = signToken({
-      userId: user.id,
-      email: user.email,
-      name: user.name || '',
-      role: user.role,
-    });
-
     const response = NextResponse.json({
       success: true,
       data: {
@@ -67,23 +60,10 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    response.cookies.set({
-      name: AUTH_COOKIE_NAME,
-      value: token,
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 7 * 24 * 60 * 60, // 7 days
-    });
+    setSessionCookie(response, user);
 
     return response;
-  } catch (error: any) {
-    const limited = httpErrorResponse(error);
-    if (limited) return limited;
-    return NextResponse.json(
-      { success: false, error: error.message || 'Registration failed' },
-      { status: 500 }
-    );
+  } catch (err) {
+    return errorResponse(err);
   }
 }

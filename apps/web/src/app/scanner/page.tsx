@@ -7,7 +7,7 @@ import { ErrorNote } from '@/components/layout/Status';
 import { FindingsList } from '@/components/scanner/FindingsList';
 import { api } from '@/lib/api';
 import { scanHeadline } from '@/lib/finding-text';
-import { field, page, panel, primaryButton } from '@/lib/ui';
+import { field, page, primaryButton } from '@/lib/ui';
 import { SkyHeader } from '@/components/layout/SkyHeader';
 import { cn } from '@/lib/utils';
 

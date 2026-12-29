@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getCurrentUser } from '@/lib/auth';
 import { breakDown, countFindings, DashboardStats, newestPerProject, OPEN_STATUSES } from '@/lib/dashboard-stats';
+import { errorResponse } from '@/lib/request-limits';
 
 const SCORES = [
   ['Security', 'securityScore'],
@@ -77,7 +78,7 @@ export async function GET() {
         .sort((a, b) => b.lines - a.lines),
     };
     return NextResponse.json({ success: true, data });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+  } catch (err) {
+    return errorResponse(err);
   }
 }
