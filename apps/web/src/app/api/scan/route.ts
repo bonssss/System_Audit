@@ -1,10 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { executeProjectScan, extractZipFiles } from '@/lib/scanner-service';
-import { downloadGitRepository, InvalidGitUrlError } from '@/lib/git-downloader';
+import { downloadGitRepository } from '@/lib/git-downloader';
+import { enforceRateLimit } from '@/lib/rate-limit';
+import { HttpError, httpErrorResponse, LIMITS, readBodyLimited, readJsonLimited } from '@/lib/request-limits';
 import { SAMPLE_PROJECTS } from '@/lib/sample-projects';
 import { canAccessProject, getCurrentUser } from '@/lib/auth';
 import { ProjectFileEntry } from '@ai-scanner/scanner-core';
+import { z } from 'zod';
+
+// Room for the multipart boundaries and the other form fields
+const MULTIPART_OVERHEAD_BYTES = 64 * 1024;
+
+const SourceFilesSchema = z
+  .array(z.object({ path: z.string().min(1).max(1024), content: z.string() }))
+  .max(LIMITS.fileCount);
 
 export async function POST(req: NextRequest) {
   try {
@@ -14,13 +24,16 @@ export async function POST(req: NextRequest) {
     }
     const userId = user.id;
 
+    await enforceRateLimit('scanUser', userId);
+
     const contentType = req.headers.get('content-type') || '';
 
     let projectId = '';
     let files: ProjectFileEntry[] = [];
 
     if (contentType.includes('multipart/form-data')) {
-      const formData = await req.formData();
+      const rawBody = await readBodyLimited(req, LIMITS.archiveBytes + MULTIPART_OVERHEAD_BYTES, 'Upload');
+      const formData = await new Response(rawBody, { headers: { 'Content-Type': contentType } }).formData();
       projectId = (formData.get('projectId') as string) || '';
       const projectName = (formData.get('projectName') as string) || 'Uploaded Project';
       const file = formData.get('file') as File | null;
@@ -59,7 +72,7 @@ export async function POST(req: NextRequest) {
         projectId = proj.id;
       }
     } else {
-      const body = await req.json();
+      const body = await readJsonLimited(req, LIMITS.sourceJsonBytes);
       projectId = body.projectId;
       const gitUrl = body.gitUrl;
       const projectName = body.projectName;
@@ -121,7 +134,11 @@ export async function POST(req: NextRequest) {
 
         files = sample.files;
       } else if (body.files && Array.isArray(body.files)) {
-        files = body.files;
+        const parsedFiles = SourceFilesSchema.safeParse(body.files);
+        if (!parsedFiles.success) {
+          throw new HttpError(400, `"files" must be a list of up to ${LIMITS.fileCount} { path, content } entries`);
+        }
+        files = parsedFiles.data.map((f) => ({ ...f, size: f.content.length }));
         if (!projectId) {
           const proj = await db.project.create({
             data: {
@@ -157,9 +174,8 @@ export async function POST(req: NextRequest) {
       },
     });
   } catch (err: any) {
-    if (err instanceof InvalidGitUrlError) {
-      return NextResponse.json({ success: false, error: err.message }, { status: 400 });
-    }
+    const known = httpErrorResponse(err);
+    if (known) return known;
     return NextResponse.json({ success: false, error: err.message || 'Scan execution failed' }, { status: 500 });
   }
 }

@@ -18,6 +18,16 @@ import { analyzeTests } from './modules/tests';
 import { analyzeDocumentation } from './modules/documentation';
 import { analyzeGitHistory } from './modules/git';
 
+// Several detectors take quadratic time on a single line, so very long (usually minified)
+// lines are cut off before analysis.
+const MAX_LINE_LENGTH = 5_000;
+
+function truncateLongLines(file: ProjectFileEntry): ProjectFileEntry {
+  const lines = file.content.split('\n');
+  if (!lines.some((line) => line.length > MAX_LINE_LENGTH)) return file;
+  return { ...file, content: lines.map((line) => line.slice(0, MAX_LINE_LENGTH)).join('\n') };
+}
+
 export interface ScanOptions {
   projectId: string;
   scanId?: string;
@@ -27,8 +37,9 @@ export interface ScanOptions {
 export class ProjectScanner {
   private securityEngine = new SecurityAnalysisEngine();
 
-  public async runScan(files: ProjectFileEntry[], options: ScanOptions): Promise<ScanResult> {
+  public async runScan(originalFiles: ProjectFileEntry[], options: ScanOptions): Promise<ScanResult> {
     const startTime = Date.now();
+    const files = originalFiles.map(truncateLongLines);
     const scanId = options.scanId || `scan-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
     const allIssues: ScanIssue[] = [];
 
@@ -77,7 +88,7 @@ export class ProjectScanner {
 
     // 5. Dependency & CVE Analysis
     reportProgress(5, TOTAL_STEPS, 'Dependency Vulnerabilities', 'Parsing lockfiles and matching known CVE database...');
-    const depResult = analyzeDependencies(files);
+    const depResult = analyzeDependencies(originalFiles); // manifests may be minified JSON
     allIssues.push(...depResult.issues);
 
     // 6. Performance Analysis

@@ -1,6 +1,7 @@
 import { ProjectFileEntry } from '@ai-scanner/scanner-core';
 import { extractZipFiles } from './scanner-service';
 import { logger } from './logger';
+import { HttpError, LIMITS, readBodyLimited } from './request-limits';
 
 const FETCH_TIMEOUT_MS = 30_000;
 const MAX_REDIRECTS = 5;
@@ -13,8 +14,6 @@ const ALLOWED_FETCH_HOSTS = new Set([
   'raw.githubusercontent.com',
   'gitlab.com',
 ]);
-
-export class InvalidGitUrlError extends Error {}
 
 interface GitRepository {
   host: 'github.com' | 'gitlab.com';
@@ -29,7 +28,7 @@ interface GitRepository {
  */
 export function parseGitUrl(gitUrl: unknown): GitRepository {
   const invalid = () =>
-    new InvalidGitUrlError('Enter a public GitHub or GitLab repository URL, e.g. https://github.com/org/repo');
+    new HttpError(400, 'Enter a public GitHub or GitLab repository URL, e.g. https://github.com/org/repo');
 
   if (typeof gitUrl !== 'string') throw invalid();
   const input = gitUrl.trim();
@@ -114,14 +113,15 @@ export async function downloadGitRepository(gitUrl: string): Promise<{ files: Pr
       const res = await fetchFromGitHost(zipUrl);
 
       if (res.ok) {
-        const arrayBuf = await res.arrayBuffer();
-        if (arrayBuf.byteLength > 100) {
-          zipBuffer = Buffer.from(arrayBuf);
+        const archive = await readBodyLimited(res, LIMITS.archiveBytes, 'Repository archive');
+        if (archive.byteLength > 100) {
+          zipBuffer = archive;
           successfulBranch = branch;
           break;
         }
       }
     } catch (err) {
+      if (err instanceof HttpError) throw err;
       logger.warn({ branch, err }, 'Failed to fetch branch zip archive, trying next');
     }
   }
@@ -135,20 +135,25 @@ export async function downloadGitRepository(gitUrl: string): Promise<{ files: Pr
           const treeData = await treeRes.json();
           const tree = treeData.tree || [];
           const files: ProjectFileEntry[] = [];
+          let remainingBytes: number = LIMITS.extractedBytes;
 
           for (const item of tree.slice(0, 50)) {
             if (item.type === 'blob' && !item.path.includes('.git/') && !item.path.includes('node_modules/')) {
               try {
                 const rawRes = await fetchFromGitHost(`https://raw.githubusercontent.com/${owner}/${repoName}/main/${item.path}`);
                 if (rawRes.ok) {
-                  const content = await rawRes.text();
+                  const raw = await readBodyLimited(rawRes, remainingBytes, 'Repository');
+                  remainingBytes -= raw.byteLength;
+                  const content = raw.toString('utf8');
                   files.push({
                     path: item.path,
                     content,
                     size: content.length,
                   });
                 }
-              } catch {}
+              } catch (err) {
+                if (err instanceof HttpError) throw err;
+              }
             }
           }
 
@@ -157,6 +162,7 @@ export async function downloadGitRepository(gitUrl: string): Promise<{ files: Pr
           }
         }
       } catch (apiErr) {
+        if (apiErr instanceof HttpError) throw apiErr;
         logger.error({ apiErr }, 'GitHub API tree fetch failed');
       }
     }

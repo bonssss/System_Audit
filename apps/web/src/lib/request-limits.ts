@@ -1,0 +1,76 @@
+import { NextResponse } from 'next/server';
+
+const MB = 1024 * 1024;
+
+export const LIMITS = {
+  authBodyBytes: 16 * 1024,
+  aiBodyBytes: 256 * 1024,
+  sourceJsonBytes: 5 * MB,
+  /** Compressed archive, whether uploaded or downloaded from a Git host */
+  archiveBytes: 50 * MB,
+  /** Total source text after decompression */
+  extractedBytes: 50 * MB,
+  fileCount: 10_000,
+} as const;
+
+/** An error whose message is safe to show and which maps to a specific HTTP status */
+export class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+    readonly headers?: Record<string, string>
+  ) {
+    super(message);
+  }
+}
+
+export function tooLarge(what: string, maxBytes: number): HttpError {
+  const size = maxBytes >= MB ? `${maxBytes / MB} MB` : `${maxBytes / 1024} KB`;
+  return new HttpError(413, `${what} is too large (maximum ${size})`);
+}
+
+/** Returns a response for an HttpError, or null when the caller should handle the error itself */
+export function httpErrorResponse(err: unknown): NextResponse | null {
+  if (!(err instanceof HttpError)) return null;
+  return NextResponse.json({ success: false, error: err.message }, { status: err.status, headers: err.headers });
+}
+
+/**
+ * Reads a request or response body, stopping as soon as it exceeds the limit.
+ * Content-Length is only a shortcut: it can be missing or wrong.
+ */
+export async function readBodyLimited(
+  source: Request | Response,
+  maxBytes: number,
+  what: string
+): Promise<Buffer<ArrayBuffer>> {
+  if (Number(source.headers.get('content-length')) > maxBytes) {
+    await source.body?.cancel();
+    throw tooLarge(what, maxBytes);
+  }
+  if (!source.body) return Buffer.alloc(0);
+
+  const reader = source.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      throw tooLarge(what, maxBytes);
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks);
+}
+
+export async function readJsonLimited(req: Request, maxBytes: number): Promise<any> {
+  const body = await readBodyLimited(req, maxBytes, 'Request');
+  try {
+    return JSON.parse(body.toString('utf8'));
+  } catch {
+    throw new HttpError(400, 'Request body must be valid JSON');
+  }
+}

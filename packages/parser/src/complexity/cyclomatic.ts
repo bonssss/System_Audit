@@ -9,17 +9,18 @@ export interface ComplexityResult {
   }[];
 }
 
+// Repetition is bounded: unbounded [^:]+ takes quadratic time on input without colons
 const BRANCHING_PATTERNS = [
   /\bif\b\s*\(/g,
   /\belse\s+if\b\s*\(/g,
   /\bfor\b\s*\(/g,
   /\bwhile\b\s*\(/g,
-  /\bcase\b\s+[^:]+:/g,
+  /\bcase\b\s+[^:]{1,200}:/g,
   /\bcatch\b\s*\(/g,
   /&&/g,
   /\|\|/g,
   /\?\?/g,
-  /\?[^:]+:/g,
+  /\?[^:]{1,200}:/g,
   /\belif\b/g, // Python
   /\bexcept\b/g, // Python
 ];

@@ -5,7 +5,9 @@ export function generateCsvReport(scan: ScanResult): string {
   
   const escapeCsv = (val: any) => {
     if (val === null || val === undefined) return '""';
-    const str = String(val).replace(/"/g, '""');
+    // A leading quote stops spreadsheets from running text such as =HYPERLINK(...) as a formula
+    const text = typeof val === 'string' && /^[=+\-@\t\r]/.test(val) ? `'${val}` : String(val);
+    const str = text.replace(/"/g, '""');
     return `"${str}"`;
   };
 

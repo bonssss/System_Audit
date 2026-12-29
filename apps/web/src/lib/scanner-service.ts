@@ -1,8 +1,9 @@
 import { ProjectScanner, ProjectFileEntry } from '@ai-scanner/scanner-core';
 import { ScanProgress, ScanResult } from '@ai-scanner/shared';
-import { generateInteractiveHtmlReport, generatePrintablePdfHtml, generateCsvReport, generateJsonReport } from '@ai-scanner/reports';
+import { generateJsonReport } from '@ai-scanner/reports';
 import { db } from './db';
 import { logger } from './logger';
+import { HttpError, LIMITS, tooLarge } from './request-limits';
 import JSZip from 'jszip';
 
 // In-memory active scan progress tracker for real-time SSE streaming
@@ -50,9 +51,39 @@ function cleanUtf8(str: string | null | undefined): string {
 
 const BINARY_EXTENSIONS = /\.(png|jpe?g|gif|ico|webp|woff2?|ttf|eot|otf|mp3|mp4|mov|avi|webm|pdf|zip|tar|gz|7z|rar|exe|dll|so|dylib|bin|iso|dmg|class|jar|pyc|wasm)$/i;
 
+/**
+ * Decompresses one entry, stopping once it exceeds maxBytes. The size declared in the
+ * archive is not trusted because a zip bomb can lie about it.
+ */
+function readZipEntry(entry: JSZip.JSZipObject, maxBytes: number): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let total = 0;
+    // JSZip returns an old-style stream without async iteration, hence the events
+    const stream = entry.nodeStream('nodebuffer');
+    stream.on('data', (chunk: Buffer) => {
+      total += chunk.length;
+      if (total > maxBytes) {
+        stream.pause();
+        reject(tooLarge('Extracted source code', LIMITS.extractedBytes));
+        return;
+      }
+      chunks.push(chunk);
+    });
+    stream.on('error', reject);
+    stream.on('end', () => resolve(Buffer.concat(chunks)));
+  });
+}
+
 export async function extractZipFiles(buffer: Buffer): Promise<ProjectFileEntry[]> {
-  const zip = await JSZip.loadAsync(buffer);
+  let zip: JSZip;
+  try {
+    zip = await JSZip.loadAsync(buffer);
+  } catch {
+    throw new HttpError(400, 'The file is not a valid ZIP archive');
+  }
   const files: ProjectFileEntry[] = [];
+  let remainingBytes: number = LIMITS.extractedBytes;
 
   const entries = Object.entries(zip.files);
   for (const [rawPath, zipEntry] of entries) {
@@ -71,15 +102,21 @@ export async function extractZipFiles(buffer: Buffer): Promise<ProjectFileEntry[
       continue;
     }
 
+    if (files.length >= LIMITS.fileCount) {
+      throw new HttpError(413, `Project has too many source files (maximum ${LIMITS.fileCount})`);
+    }
+
     try {
-      const rawContent = await zipEntry.async('text');
-      const content = cleanUtf8(rawContent);
+      const raw = await readZipEntry(zipEntry, remainingBytes);
+      remainingBytes -= raw.length;
+      const content = cleanUtf8(raw.toString('utf8'));
       files.push({
         path,
         content,
         size: content.length,
       });
-    } catch {
+    } catch (err) {
+      if (err instanceof HttpError) throw err;
       // skip unreadable binary files
     }
   }
@@ -238,19 +275,10 @@ export async function executeProjectScan(
       });
     }
 
-    // Auto-generate reports
-    const html = generateInteractiveHtmlReport(scanResult);
-    const pdfHtml = generatePrintablePdfHtml(scanResult);
-    const csv = generateCsvReport(scanResult);
-    const json = generateJsonReport(scanResult);
-
-    await db.report.createMany({
-      data: [
-        { scanId, format: 'HTML', content: cleanUtf8(html) },
-        { scanId, format: 'PDF', content: cleanUtf8(pdfHtml) },
-        { scanId, format: 'CSV', content: cleanUtf8(csv) },
-        { scanId, format: 'JSON', content: cleanUtf8(json) },
-      ],
+    // Only the JSON report is stored: it holds data that is not in other tables.
+    // HTML, PDF and CSV are generated when downloaded.
+    await db.report.create({
+      data: { scanId, format: 'JSON', content: cleanUtf8(generateJsonReport(scanResult)) },
     });
 
     return {

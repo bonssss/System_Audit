@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { verifyPassword, signToken, AUTH_COOKIE_NAME } from '@/lib/auth';
+import { clientIp, enforceRateLimit, resetRateLimit } from '@/lib/rate-limit';
+import { httpErrorResponse, LIMITS, readJsonLimited } from '@/lib/request-limits';
 import { z } from 'zod';
 
 const loginSchema = z.object({
@@ -10,7 +12,7 @@ const loginSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
+    const body = await readJsonLimited(req, LIMITS.authBodyBytes);
     const parsed = loginSchema.safeParse(body);
 
     if (!parsed.success) {
@@ -21,6 +23,9 @@ export async function POST(req: NextRequest) {
     }
 
     const { email, password } = parsed.data;
+
+    await enforceRateLimit('loginIp', clientIp(req));
+    await enforceRateLimit('loginAccount', email.toLowerCase());
 
     const user = await db.user.findUnique({
       where: { email: email.toLowerCase() },
@@ -40,6 +45,8 @@ export async function POST(req: NextRequest) {
         { status: 401 }
       );
     }
+
+    await resetRateLimit('loginAccount', email.toLowerCase());
 
     const token = signToken({
       userId: user.id,
@@ -70,6 +77,8 @@ export async function POST(req: NextRequest) {
 
     return response;
   } catch (error: any) {
+    const limited = httpErrorResponse(error);
+    if (limited) return limited;
     return NextResponse.json(
       { success: false, error: error.message || 'Login failed' },
       { status: 500 }

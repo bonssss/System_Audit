@@ -1,4 +1,5 @@
 import { ScanResult } from '@ai-scanner/shared';
+import { escapeHtml } from './escape';
 
 export function generatePrintablePdfHtml(scan: ScanResult, projectName: string = 'System Audit'): string {
   const criticalCount = scan.issues.filter((i) => i.severity === 'CRITICAL').length;
@@ -9,7 +10,7 @@ export function generatePrintablePdfHtml(scan: ScanResult, projectName: string =
 <html>
 <head>
   <meta charset="UTF-8">
-  <title>Security Audit Report - ${projectName}</title>
+  <title>Security Audit Report - ${escapeHtml(projectName)}</title>
   <style>
     @page { size: A4; margin: 20mm; }
     body { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; color: #111827; line-height: 1.5; font-size: 11pt; }
@@ -38,11 +39,11 @@ export function generatePrintablePdfHtml(scan: ScanResult, projectName: string =
   <div class="header">
     <div>
       <div class="title">Code Quality & Security Audit</div>
-      <div class="meta">Project: ${projectName} | Date: ${new Date(scan.scanDate).toLocaleDateString()} | Scan ID: ${scan.id}</div>
+      <div class="meta">Project: ${escapeHtml(projectName)} | Date: ${new Date(scan.scanDate).toLocaleDateString()} | Scan ID: ${escapeHtml(scan.id)}</div>
     </div>
     <div class="grade-box">
       <div class="grade-label">Security Grade</div>
-      <div class="grade-val">${scan.scores.grade}</div>
+      <div class="grade-val">${escapeHtml(scan.scores.grade)}</div>
     </div>
   </div>
 
@@ -54,7 +55,7 @@ export function generatePrintablePdfHtml(scan: ScanResult, projectName: string =
   </div>
 
   <h3>Executive Summary</h3>
-  <p>An automated multi-stage static analysis scan was performed on <strong>${scan.metrics.totalFiles}</strong> source files across <strong>${scan.languages.map((l) => l.language).join(', ')}</strong>. The scan detected <strong>${scan.issues.length}</strong> potential items across security, architectural coupling, code quality, and dependency compliance.</p>
+  <p>An automated multi-stage static analysis scan was performed on <strong>${scan.metrics.totalFiles}</strong> source files across <strong>${escapeHtml(scan.languages.map((l) => l.language).join(', '))}</strong>. The scan detected <strong>${scan.issues.length}</strong> potential items across security, architectural coupling, code quality, and dependency compliance.</p>
 
   <h3>Top Vulnerabilities & Findings</h3>
   <table>
@@ -69,10 +70,10 @@ export function generatePrintablePdfHtml(scan: ScanResult, projectName: string =
     <tbody>
       ${scan.issues.slice(0, 30).map((iss) => `
         <tr>
-          <td><span class="badge badge-${iss.severity}">${iss.severity}</span></td>
-          <td><strong>${iss.title}</strong><br><span style="color: #4b5563; font-size: 8pt">${iss.description.substring(0, 100)}...</span></td>
-          <td style="font-family: monospace;">${iss.location.filePath}:${iss.location.startLine}</td>
-          <td>${iss.category}</td>
+          <td><span class="badge badge-${escapeHtml(iss.severity)}">${escapeHtml(iss.severity)}</span></td>
+          <td><strong>${escapeHtml(iss.title)}</strong><br><span style="color: #4b5563; font-size: 8pt">${escapeHtml(iss.description.substring(0, 100))}...</span></td>
+          <td style="font-family: monospace;">${escapeHtml(iss.location.filePath)}:${escapeHtml(iss.location.startLine)}</td>
+          <td>${escapeHtml(iss.category)}</td>
         </tr>
       `).join('')}
     </tbody>
