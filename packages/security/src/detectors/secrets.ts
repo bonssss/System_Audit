@@ -68,9 +68,20 @@ const ENV_FILE_PATTERN: SecretPattern = {
   severity: 'HIGH',
 };
 
+// Files that show which settings exist, such as .env.example
+const EXAMPLE_FILE = /\.(?:example|sample|template|dist)$/i;
+const CONNECTION_LOGIN = /:\/\/([^:\s]+):([^@\s]+)@/;
+const SAMPLE_PASSWORD = /^(?:pass(?:word|wd)?|secret|postgres|mysql|mongo|root|admin|user|test|dev|x+|\*+|1234\d*)$/i;
+
+/** A database address whose password is clearly made up: a word such as "password", or the user name again */
+function isSampleLogin(value: string): boolean {
+  const [, user, password] = value.match(CONNECTION_LOGIN) ?? [];
+  return password !== undefined && (password === user || SAMPLE_PASSWORD.test(password));
+}
+
 function isEnvFile(filePath: string): boolean {
   const name = filePath.split(/[/\\]/).pop() || '';
-  return /^\.env(?:\.|$)|\.env$/i.test(name) && !/\.(?:example|sample|template|dist)$/i.test(name);
+  return /^\.env(?:\.|$)|\.env$/i.test(name) && !EXAMPLE_FILE.test(name);
 }
 
 const PLACEHOLDER = /placeholder|example|your[_-]|change[_-]?me|<|\$|process\.env/i;
@@ -103,6 +114,7 @@ export function detectSecrets(content: string, filePath: string): ScanIssue[] {
 
   const lines = content.split(/\r?\n/);
 
+  const isExample = EXAMPLE_FILE.test(filePath);
   const patterns = isEnvFile(filePath) ? [...SECRET_PATTERNS, ENV_FILE_PATTERN] : SECRET_PATTERNS;
 
   for (let i = 0; i < lines.length; i++) {
@@ -114,6 +126,7 @@ export function detectSecrets(content: string, filePath: string): ScanIssue[] {
       for (const match of line.matchAll(rule.pattern)) {
         const value = match[1] || match[0];
         if (PLACEHOLDER.test(value)) continue;
+        if (isExample && isSampleLogin(value)) continue;
         if (rule.minEntropy && calculateShannonEntropy(value) < rule.minEntropy) continue;
         // Specific patterns come first; do not report the same value again as a generic one
         if (found.some((f) => f.value.includes(value) || value.includes(f.value))) continue;

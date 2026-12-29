@@ -28,6 +28,8 @@ const SEVERITY_PENALTIES: Record<Severity, number> = {
   INFO: 0.5,
 };
 
+const NOT_COUNTED: ScanIssue['status'][] = ['FALSE_POSITIVE', 'MUTED', 'IN_TESTS'];
+
 // Averaging would let good scores elsewhere hide a critical finding, so one caps the grade at C
 const MAX_SCORE_WITH_CRITICAL = 69;
 
@@ -36,7 +38,7 @@ export function calculateCategoryScore(
   categories: IssueCategory[],
   baselineScore: number = 100
 ): number {
-  const categoryIssues = issues.filter((i) => categories.includes(i.category) && i.status !== 'FALSE_POSITIVE' && i.status !== 'MUTED');
+  const categoryIssues = issues.filter((i) => categories.includes(i.category) && !NOT_COUNTED.includes(i.status));
   let penalty = 0;
   for (const issue of categoryIssues) {
     penalty += SEVERITY_PENALTIES[issue.severity] || 1;

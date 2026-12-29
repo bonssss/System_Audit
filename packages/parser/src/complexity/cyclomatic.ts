@@ -1,3 +1,5 @@
+import { findFunctionEnd, stripNonCode } from './function-end';
+
 export interface ComplexityResult {
   cyclomaticComplexity: number;
   decisionPointsCount: number;
@@ -5,6 +7,7 @@ export interface ComplexityResult {
   highComplexityFunctions: {
     name: string;
     line: number;
+    endLine: number;
     complexity: number;
   }[];
 }
@@ -38,8 +41,9 @@ export function calculateCyclomaticComplexity(content: string): ComplexityResult
   }
 
   // Parse functions and their approximate local complexity
-  const highComplexityFunctions: { name: string; line: number; complexity: number }[] = [];
+  const highComplexityFunctions: ComplexityResult['highComplexityFunctions'] = [];
   const lines = content.split(/\r?\n/);
+  const codeLines = stripNonCode(lines);
   let functionsCount = 0;
 
   // Approximate function declaration matches
@@ -51,8 +55,8 @@ export function calculateCyclomaticComplexity(content: string): ComplexityResult
       functionsCount++;
       const funcName = match[1] || match[2] || match[3] || match[4] || match[5] || `anon_${i + 1}`;
       
-      // Calculate local slice complexity (e.g. next 50 lines)
-      const slice = lines.slice(i, Math.min(lines.length, i + 50)).join('\n');
+      const endIndex = findFunctionEnd(lines, codeLines, i);
+      const slice = lines.slice(i, endIndex + 1).join('\n');
       let localComp = 1;
       for (const p of BRANCHING_PATTERNS) {
         const localMatches = slice.match(p);
@@ -62,6 +66,7 @@ export function calculateCyclomaticComplexity(content: string): ComplexityResult
         highComplexityFunctions.push({
           name: funcName,
           line: i + 1,
+          endLine: endIndex + 1,
           complexity: localComp,
         });
       }

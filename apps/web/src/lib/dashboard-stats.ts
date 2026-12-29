@@ -1,7 +1,7 @@
 import { Severity, SEVERITIES } from '@ai-scanner/shared';
 import { listChecks } from './finding-text';
 
-/** One completed scan, with the problems it found. Ones marked as not a problem don't count. */
+/** One completed scan, with the problems it found. Ones in tests or marked as not a problem don't count. */
 export interface ScanPoint {
   id: string;
   projectId: string;
@@ -31,7 +31,7 @@ export interface TrendPoint extends ScanPoint {
 
 const isUrgent = (severity: string) => severity === 'CRITICAL' || severity === 'HIGH';
 export const OPEN_STATUSES = ['OPEN', 'CONFIRMED'];
-const NOT_A_PROBLEM = ['FALSE_POSITIVE', 'MUTED'];
+const NOT_COUNTED = ['FALSE_POSITIVE', 'MUTED', 'IN_TESTS'];
 
 /** The newest item of each project. Items must be oldest first. */
 export function newestPerProject<T extends { projectId: string }>(items: T[]): T[] {
@@ -41,7 +41,7 @@ export function newestPerProject<T extends { projectId: string }>(items: T[]): T
 export function countFindings(groups: { scanId: string; severity: string; status: string; count: number }[]) {
   const byScan = new Map<string, { urgent: number; other: number }>();
   for (const { scanId, severity, status, count } of groups) {
-    if (NOT_A_PROBLEM.includes(status)) continue;
+    if (NOT_COUNTED.includes(status)) continue;
     const entry = byScan.get(scanId) ?? { urgent: 0, other: 0 };
     entry[isUrgent(severity) ? 'urgent' : 'other'] += count;
     byScan.set(scanId, entry);

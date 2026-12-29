@@ -12,7 +12,8 @@ export function compareSeverity(a: { severity: string }, b: { severity: string }
   return rank(a) - rank(b);
 }
 
-export const ISSUE_STATUSES = ['OPEN', 'CONFIRMED', 'RESOLVED', 'FALSE_POSITIVE', 'MUTED'] as const;
+/** IN_TESTS findings are shown apart and do not count, because test code is often bad on purpose */
+export const ISSUE_STATUSES = ['OPEN', 'CONFIRMED', 'RESOLVED', 'FALSE_POSITIVE', 'MUTED', 'IN_TESTS'] as const;
 
 export type IssueCategory =
   | 'SECURITY'

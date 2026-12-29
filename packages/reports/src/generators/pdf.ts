@@ -2,9 +2,12 @@ import { compareSeverity, ScanResult } from '@ai-scanner/shared';
 import { escapeHtml } from './escape';
 
 export function generatePrintablePdfHtml(scan: ScanResult, projectName: string = 'System Audit'): string {
-  const criticalCount = scan.issues.filter((i) => i.severity === 'CRITICAL').length;
-  const highCount = scan.issues.filter((i) => i.severity === 'HIGH').length;
-  const mediumCount = scan.issues.filter((i) => i.severity === 'MEDIUM').length;
+  // Findings in test files don't count towards the score either
+  const issues = scan.issues.filter((i) => i.status !== 'IN_TESTS');
+  const inTests = scan.issues.length - issues.length;
+  const criticalCount = issues.filter((i) => i.severity === 'CRITICAL').length;
+  const highCount = issues.filter((i) => i.severity === 'HIGH').length;
+  const mediumCount = issues.filter((i) => i.severity === 'MEDIUM').length;
 
   return `<!DOCTYPE html>
 <html>
@@ -55,9 +58,10 @@ export function generatePrintablePdfHtml(scan: ScanResult, projectName: string =
   </div>
 
   <h3>Executive Summary</h3>
-  <p>An automated multi-stage static analysis scan was performed on <strong>${scan.metrics.totalFiles}</strong> source files across <strong>${escapeHtml(scan.languages.map((l) => l.language).join(', '))}</strong>. The scan detected <strong>${scan.issues.length}</strong> potential items across security, architectural coupling, code quality, and dependency compliance.</p>
+  <p>An automated multi-stage static analysis scan was performed on <strong>${scan.metrics.totalFiles}</strong> source files across <strong>${escapeHtml(scan.languages.map((l) => l.language).join(', '))}</strong>. The scan detected <strong>${issues.length}</strong> potential items across security, architectural coupling, code quality, and dependency compliance.</p>
 
   <h3>Top Vulnerabilities & Findings</h3>
+  ${inTests ? `<p>${inTests} more in test files, which do not count, are left out. The CSV and JSON exports include them.</p>` : ''}
   <table>
     <thead>
       <tr>
@@ -68,7 +72,7 @@ export function generatePrintablePdfHtml(scan: ScanResult, projectName: string =
       </tr>
     </thead>
     <tbody>
-      ${[...scan.issues].sort(compareSeverity).slice(0, 30).map((iss) => `
+      ${[...issues].sort(compareSeverity).slice(0, 30).map((iss) => `
         <tr>
           <td><span class="badge badge-${escapeHtml(iss.severity)}">${escapeHtml(iss.severity)}</span></td>
           <td><strong>${escapeHtml(iss.title)}</strong><br><span style="color: #4b5563; font-size: 8pt">${escapeHtml(iss.description.substring(0, 100))}...</span></td>

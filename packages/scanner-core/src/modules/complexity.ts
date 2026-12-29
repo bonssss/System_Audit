@@ -1,4 +1,4 @@
-import { ScanIssue } from '@ai-scanner/shared';
+import { isTestPath, ScanIssue } from '@ai-scanner/shared';
 import { ProjectFileEntry } from './statistics';
 import { calculateCyclomaticComplexity, calculateCognitiveComplexity, calculateMaintainabilityIndex } from '@ai-scanner/parser';
 
@@ -28,8 +28,10 @@ export function analyzeComplexity(files: ProjectFileEntry[]): ComplexityAnalysis
 
     totalCyclomatic += cyclo.cyclomaticComplexity;
     totalCognitive += cogn.cognitiveComplexity;
-    totalMaintainability += mi;
-    analyzedFileCount++;
+    if (!isTestPath(file.path)) {
+      totalMaintainability += mi;
+      analyzedFileCount++;
+    }
 
     // High complexity function issues
     for (const func of cyclo.highComplexityFunctions) {
@@ -40,7 +42,7 @@ export function analyzeComplexity(files: ProjectFileEntry[]): ComplexityAnalysis
         description: `Function \`${func.name}\` has cyclomatic complexity of ${func.complexity}, indicating excessive branching paths.`,
         category: 'COMPLEXITY',
         severity: func.complexity > 20 ? 'HIGH' : 'MEDIUM',
-        location: { filePath: file.path, startLine: func.line, endLine: func.line + 20 },
+        location: { filePath: file.path, startLine: func.line, endLine: func.endLine },
         status: 'OPEN',
         createdAt: new Date().toISOString(),
       });

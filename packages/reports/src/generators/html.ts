@@ -2,10 +2,13 @@ import { ScanResult } from '@ai-scanner/shared';
 import { escapeHtml } from './escape';
 
 export function generateInteractiveHtmlReport(scan: ScanResult, projectName: string = 'System Audit'): string {
-  const criticalCount = scan.issues.filter((i) => i.severity === 'CRITICAL').length;
-  const highCount = scan.issues.filter((i) => i.severity === 'HIGH').length;
-  const mediumCount = scan.issues.filter((i) => i.severity === 'MEDIUM').length;
-  const lowCount = scan.issues.filter((i) => i.severity === 'LOW').length;
+  // Findings in test files don't count towards the score either
+  const issues = scan.issues.filter((i) => i.status !== 'IN_TESTS');
+  const inTests = scan.issues.length - issues.length;
+  const criticalCount = issues.filter((i) => i.severity === 'CRITICAL').length;
+  const highCount = issues.filter((i) => i.severity === 'HIGH').length;
+  const mediumCount = issues.filter((i) => i.severity === 'MEDIUM').length;
+  const lowCount = issues.filter((i) => i.severity === 'LOW').length;
 
   return `<!DOCTYPE html>
 <html lang="en" class="dark">
@@ -105,7 +108,8 @@ export function generateInteractiveHtmlReport(scan: ScanResult, projectName: str
       </div>
     </div>
 
-    <h2 class="section-title">Detected Issues (${scan.issues.length})</h2>
+    <h2 class="section-title">Detected Issues (${issues.length})</h2>
+    ${inTests ? `<p>${inTests} more in test files, which do not count, are left out. The CSV and JSON exports include them.</p>` : ''}
     <div class="controls">
       <input type="text" id="searchInput" class="search-bar" placeholder="Search issues by title, file, or rule ID...">
       <select id="severityFilter" class="filter-select">
@@ -118,7 +122,7 @@ export function generateInteractiveHtmlReport(scan: ScanResult, projectName: str
     </div>
 
     <div id="issuesList">
-      ${scan.issues.map((iss) => `
+      ${issues.map((iss) => `
         <div class="issue-item" data-severity="${escapeHtml(iss.severity)}" data-title="${escapeHtml(iss.title.toLowerCase())}" data-file="${escapeHtml(iss.location.filePath.toLowerCase())}">
           <div class="issue-header">
             <span class="issue-title">${escapeHtml(iss.title)}</span>

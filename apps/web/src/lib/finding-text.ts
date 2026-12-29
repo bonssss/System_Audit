@@ -326,5 +326,6 @@ export function scanHeadline(issues: Pick<ScanIssue, 'severity' | 'status'>[]): 
   const count = (severity: string) => open.filter((i) => i.severity === severity).length;
   if (count('CRITICAL')) return `Fix ${problems(count('CRITICAL'), 'critical')} before you ship`;
   if (count('HIGH')) return `Nothing critical, but ${problems(count('HIGH'), 'high-risk')} to fix`;
-  return open.length ? 'Nothing urgent to fix' : 'All findings dealt with';
+  if (open.length) return 'Nothing urgent to fix';
+  return issues.every((i) => i.status === 'IN_TESTS') ? 'No problems found outside the tests' : 'All findings dealt with';
 }

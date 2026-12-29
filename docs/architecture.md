@@ -60,7 +60,7 @@ erDiagram
 ```
 
 - **Deleting a project** deletes its scans and everything below them.
-- **`Issue.status`** is `OPEN`, `CONFIRMED`, `RESOLVED`, `FALSE_POSITIVE` or `MUTED`. The site uses `RESOLVED` for "Mark as fixed" and `FALSE_POSITIVE` for "Not a problem".
+- **`Issue.status`** is `OPEN`, `CONFIRMED`, `RESOLVED`, `FALSE_POSITIVE`, `MUTED` or `IN_TESTS`. The site uses `RESOLVED` for "Mark as fixed" and `FALSE_POSITIVE` for "Not a problem". The scanner sets `IN_TESTS` for findings in test files, which do not count.
 - **`Report`** holds only the JSON report, which is the one place where the import map and scan notices are kept. The other formats are made on each download.
 - **`FileRecord`** holds the names and sizes of the first 100 files, not their contents.
 - **`RateLimit`** counts attempts. Its keys are hashed, so it contains no email or IP addresses.

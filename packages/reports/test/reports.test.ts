@@ -30,6 +30,15 @@ test('CSV cells cannot start a formula', () => {
   assert.ok(csv.includes(`"'@cmd"`));
 });
 
+test('findings in test files are left out of HTML and PDF, but not of CSV', () => {
+  const data = scan([issue({ title: 'counted' }), issue({ title: 'only-in-tests', status: 'IN_TESTS' })]);
+  for (const generate of [generateInteractiveHtmlReport, generatePrintablePdfHtml]) {
+    const html = generate(data);
+    assert.ok(html.includes('counted') && !html.includes('only-in-tests') && html.includes('1 more in test files'));
+  }
+  assert.ok(generateCsvReport(data).includes('only-in-tests'));
+});
+
 test('the PDF table keeps the most severe findings', () => {
   const issues = [...Array.from({ length: 40 }, () => issue()), issue({ title: 'worst', severity: 'CRITICAL' })];
   assert.ok(generatePrintablePdfHtml(scan(issues)).includes('worst'));
