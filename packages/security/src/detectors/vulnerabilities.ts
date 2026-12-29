@@ -1,4 +1,4 @@
-import { ScanIssue, Severity } from '@ai-scanner/shared';
+import { ScanIssue, Severity, SourceText } from '@ai-scanner/shared';
 
 interface VulnRule {
   id: string;
@@ -10,13 +10,16 @@ interface VulnRule {
   description: string;
   /** Either a pattern or a function decides whether a line matches */
   pattern?: RegExp;
-  matches?: (line: string) => boolean;
+  matches?: (line: string, isCode: (column: number) => boolean) => boolean;
+  /** The pattern can start inside a string, such as the name of a header */
+  startsInText?: boolean;
   applicableExtensions: string[];
 }
 
 const SQL_STATEMENT =
   /\b(?:SELECT\s|select\s|(?:INSERT\s+INTO|insert\s+into|UPDATE\s+\S+\s+SET|update\s+\S+\s+set|DELETE\s+FROM|delete\s+from|(?:DROP|ALTER)\s+(?:TABLE|DATABASE|INDEX|VIEW)|(?:drop|alter)\s+(?:table|database|index|view))\b)/;
-const INTERPOLATION = /\+\s*[a-zA-Z_$]|\$\{[a-zA-Z_$]|\.format\(|%\s*\(?[a-zA-Z_$]/;
+const INTERPOLATION = /\+\s*[a-zA-Z_$]|\$\{[a-zA-Z_$]|\.format\(|%\s*\(?[a-zA-Z_$]/g;
+const FORMAT_CALL = /\b(?:s?printf|String\.format|fmt\.Sprintf)\s*\(/gi;
 // These tags bind values as parameters instead of inserting them into the text
 const PARAMETERIZED_TAG = /(?:\$queryRaw|\$executeRaw|\bsql)(?:<[^`]*>)?`/;
 
@@ -24,13 +27,18 @@ const PARAMETERIZED_TAG = /(?:\$queryRaw|\$executeRaw|\bsql)(?:<[^`]*>)?`/;
  * Needs a whole SQL phrase in one case, so UI text such as `Delete ${name}?` does not match.
  * Separate searches rather than one regex, which would backtrack badly on long lines.
  */
-function buildsSqlFromVariables(line: string): boolean {
+function buildsSqlFromVariables(line: string, isCode: (column: number) => boolean): boolean {
   const start = line.search(SQL_STATEMENT);
   if (start === -1 || PARAMETERIZED_TAG.test(line)) return false;
   const sql = line.slice(start);
   if (sql.startsWith('SELECT') && !/\bFROM\b/.test(sql)) return false;
   if (sql.startsWith('select') && !/\bfrom\b/.test(sql)) return false;
-  return INTERPOLATION.test(sql);
+  // The variable has to be added by code: "... + id" inside a string is only an example
+  for (const match of sql.matchAll(INTERPOLATION)) if (isCode(start + match.index)) return true;
+  // Sprintf("... %s", id) has its placeholder in the text
+  if (!/%[a-z]/i.test(sql)) return false;
+  for (const match of line.slice(0, start).matchAll(FORMAT_CALL)) if (isCode(match.index)) return true;
+  return false;
 }
 
 // Rules list '.js' and '.ts'; these variants contain the same code
@@ -197,6 +205,7 @@ const VULN_RULES: VulnRule[] = [
     cwe: 'CWE-338',
     owaspCategory: 'A02:2021-Cryptographic Failures',
     description: 'Math.random() or random.random() is predictable and must not be used for tokens, salts, or passwords.',
+    startsInText: true,
     pattern: /(?:token|secret|salt|key|auth|nonce|session)\s*[:=][^;\n]*(?:Math\.random\(\)|random\.random\(\)|random\.randint\()/i,
     applicableExtensions: ['.ts', '.js', '.py', '.java', '.cs', '.php'],
   },
@@ -210,6 +219,7 @@ const VULN_RULES: VulnRule[] = [
     cwe: 'CWE-942',
     owaspCategory: 'A05:2021-Security Misconfiguration',
     description: 'Access-Control-Allow-Origin header set to wildcard `*` alongside credentials allows cross-origin data leakage.',
+    startsInText: true,
     pattern: /(?:Access-Control-Allow-Origin\s*[:=]\s*['"]\*['"]|origin:\s*['"]\*['"]|cors\(\s*\{\s*origin:\s*true\s*\}\))/,
     applicableExtensions: ['.ts', '.js', '.py', '.java', '.php', '.json', '.yaml'],
   },
@@ -220,6 +230,9 @@ export function detectVulnerabilities(content: string, filePath: string): ScanIs
   const dotIdx = filePath.lastIndexOf('.');
   const ext = dotIdx !== -1 ? filePath.substring(dotIdx).toLowerCase() : '';
   const lines = content.split(/\r?\n/);
+  // Only made when something matches, which is rare
+  let source: SourceText | undefined;
+  const getSource = () => (source ??= new SourceText(content, filePath));
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
@@ -230,7 +243,10 @@ export function detectVulnerabilities(content: string, filePath: string): ScanIs
         continue;
       }
 
-      if (rule.matches ? rule.matches(line) : rule.pattern?.test(line)) {
+      const isMatch = rule.matches
+        ? rule.matches(line, (column) => getSource().isCode(i, column))
+        : rule.pattern!.test(line) && (rule.startsInText ? !getSource().isComment(i, line.search(rule.pattern!)) : getSource().matchesCode(i, line, rule.pattern!));
+      if (isMatch) {
         issues.push({
           id: `sec-${rule.id}-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
           ruleId: rule.ruleId,

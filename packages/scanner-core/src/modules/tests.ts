@@ -1,4 +1,4 @@
-import { ScanIssue } from '@ai-scanner/shared';
+import { ScanIssue, SourceText } from '@ai-scanner/shared';
 import { ProjectFileEntry } from './statistics';
 
 export interface TestsAnalysisResult {
@@ -8,6 +8,8 @@ export interface TestsAnalysisResult {
   skippedTestsCount: number;
   issues: ScanIssue[];
 }
+
+const SKIPPED = /(?:\.skip\(|@Disabled|@pytest\.mark\.skip|t\.Skip\()/;
 
 export function analyzeTests(files: ProjectFileEntry[]): TestsAnalysisResult {
   const issues: ScanIssue[] = [];
@@ -21,13 +23,14 @@ export function analyzeTests(files: ProjectFileEntry[]): TestsAnalysisResult {
     if (isTestFile) {
       testFilesCount++;
       const lines = file.content.split(/\r?\n/);
+      let source: SourceText | undefined;
 
       for (let i = 0; i < lines.length; i++) {
         const line = lines[i];
         const lineNum = i + 1;
 
         // Detect skipped/disabled tests
-        if (/(?:\.skip\(|@Disabled|@pytest\.mark\.skip|t\.Skip\()/.test(line)) {
+        if (SKIPPED.test(line) && (source ??= new SourceText(file.content, file.path)).matchesCode(i, line, SKIPPED)) {
           skippedTestsCount++;
           issues.push({
             id: `test-skip-${file.path}-${lineNum}`,

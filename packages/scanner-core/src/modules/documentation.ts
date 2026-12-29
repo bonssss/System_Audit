@@ -1,4 +1,4 @@
-import { ScanIssue } from '@ai-scanner/shared';
+import { ScanIssue, SourceText } from '@ai-scanner/shared';
 import { ProjectFileEntry } from './statistics';
 
 export interface DocumentationAnalysisResult {
@@ -8,6 +8,9 @@ export interface DocumentationAnalysisResult {
   fixmesCount: number;
   issues: ScanIssue[];
 }
+
+// As a note at the start of a comment, or with a colon or a name. Other mentions are only about the word.
+const MARKER = /(?:^|[^\w`'"])(TODO|FIXME|HACK|XXX)(?:\([^)]{0,50}\))?:\s*(.*)|^[^\w`'"]*(TODO|FIXME|HACK|XXX)\b(?!`)\s*(.*)/;
 
 export function analyzeDocumentation(files: ProjectFileEntry[]): DocumentationAnalysisResult {
   const issues: ScanIssue[] = [];
@@ -32,12 +35,16 @@ export function analyzeDocumentation(files: ProjectFileEntry[]): DocumentationAn
 
     // Scan for TODO / FIXME / HACK / XXX
     const lines = file.content.split(/\r?\n/);
+    let source: SourceText | undefined;
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
       const lineNum = i + 1;
-      const todoMatch = line.match(/\b(TODO|FIXME|HACK|XXX)\b(?:\s*[:(]?\s*(.*))?/i);
+      if (!/TODO|FIXME|HACK|XXX/.test(line)) continue;
+      source ??= new SourceText(file.content, file.path);
+      const todoMatch = (source.isKnown ? source.commentOf(i) : line).match(MARKER);
       if (todoMatch) {
-        const tag = todoMatch[1].toUpperCase();
+        const tag = todoMatch[1] ?? todoMatch[3];
+        const note = todoMatch[2] ?? todoMatch[4];
         if (tag === 'FIXME') fixmesCount++;
         else todosCount++;
 
@@ -45,7 +52,7 @@ export function analyzeDocumentation(files: ProjectFileEntry[]): DocumentationAn
           id: `doc-${tag.toLowerCase()}-${file.path}-${lineNum}`,
           ruleId: tag === 'FIXME' ? 'DOC-FIXME-001' : 'DOC-TODO-001',
           title: `Technical Debt Marker: ${tag}`,
-          description: `Unresolved technical debt note: "${todoMatch[2] ? todoMatch[2].substring(0, 80) : tag}"`,
+          description: `Unresolved technical debt note: "${note ? note.substring(0, 80) : tag}"`,
           category: 'DOCUMENTATION',
           severity: tag === 'FIXME' ? 'MEDIUM' : 'INFO',
           location: { filePath: file.path, startLine: lineNum, endLine: lineNum, snippet: line.trim() },

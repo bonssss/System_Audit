@@ -28,6 +28,23 @@ test('ruby and shell loops end, and text files have none', async () => {
   assert.deepEqual(await found('a.rst', Array.from({ length: 5 }, () => 'Wait for data in the queue.')), []);
 });
 
+test('loops next to each other are not nested', async () => {
+  const lists = ['const a = [', ...Array.from({ length: 5 }, () => '  ...list.map((x) => x.id),'), '];'];
+  assert.deepEqual(await found('a.ts', lists), []);
+  assert.deepEqual(await found('a.ts', ['for (const a of b) {', '  if (a) { x(); }', '}', `await ${QUERY};`]), []);
+});
+
+test('queries inside a loop are found, on its first line they are not', async () => {
+  const query = 'await prisma.user.findMany({ where: { id } })';
+  assert.deepEqual(await found('a.ts', [`await Promise.all(ids.map(async (id) => ${query}));`]), ['NPLUS1 1-1']);
+  assert.deepEqual(await found('a.ts', ['for (const id of ids) {', '  if (id) { x(); }', `  ${query};`, '}']), ['NPLUS1 3-3']);
+  assert.deepEqual(await found('a.ts', [`for (const user of ${query}) {`, '  x(user);', '}']), []);
+});
+
+test('go loops are found', async () => {
+  assert.deepEqual(await found('a.go', ['for i := 0; i < n; i++ {', '\tfor _, x := range y {', '\t\tfor z {', '\t\t}', '\t}', '}']), ['NESTEDLOOP 1-3']);
+});
+
 test('javascript loops are still found', async () => {
   assert.deepEqual(await found('a.ts', ['for (const a of b) {', '  for (const c of d) {', '    for (const e of f) {', '      x();', '    }', '  }', '}']), ['NESTEDLOOP 1-3']);
 });

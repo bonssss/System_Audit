@@ -39,6 +39,38 @@ test('UI text and parameterized queries are not SQL injection', () => {
   }
 });
 
+test('code inside strings, patterns and comments is only an example', () => {
+  for (const code of [
+    "const help = 'Never use eval(input)';",
+    '// eval(input)',
+    '/* one\n eval(input) */',
+    'const pattern = /execSync\\(|eval\\(/;',
+    'const sample = `\nconst q = "SELECT * FROM users WHERE id = " + id;\neval(q);\n`;',
+    `const sample = 'db.query("SELECT * FROM users WHERE id = " + id)';`,
+  ]) {
+    assert.deepEqual(rulesFor(code), [], code);
+  }
+  assert.deepEqual(rulesFor('"""\neval(input)\n"""\n# eval(input)', 'a.py'), []);
+  assert.deepEqual(rulesFor('cur.execute("SELECT * FROM t WHERE id = %s", (id,))', 'a.py'), []);
+});
+
+test('real code next to text is still reported', () => {
+  for (const code of [
+    'const a = "it\'s"; eval(input);',
+    "<p>Don't</p>; eval(input);",
+    'const a = `x ${eval(input)} y`;',
+    'const a = b / c; eval(d) / 2;',
+    'const a = /[`\'"]/; eval(input);',
+    'const a = `one\ntwo`;\neval(input);',
+    'const a = { b: `${c ? `${d}` : "}"}` }; eval(input);',
+    'const url = "http://a.b"; eval(input);',
+  ]) {
+    assert.deepEqual(rulesFor(code, 'a.tsx'), ['SEC-CMDI-001'], code);
+  }
+  assert.deepEqual(rulesFor('q := fmt.Sprintf("SELECT * FROM t WHERE id = %s", id)', 'a.go'), ['SEC-SQLI-001']);
+  assert.deepEqual(rulesFor('String q = String.format("SELECT * FROM t WHERE id = %s", id);', 'A.java'), ['SEC-SQLI-001']);
+});
+
 test('hostile long lines are checked quickly', () => {
   const start = Date.now();
   for (const part of ['SELECT FROM ', 'SELECT ', 'UPDATE ', '$queryRaw<', 'DELETE FROM + ']) {

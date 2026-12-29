@@ -1,4 +1,4 @@
-import { ScanIssue } from '@ai-scanner/shared';
+import { detectLanguageFromFilename, ScanIssue, SourceText } from '@ai-scanner/shared';
 import { ProjectFileEntry } from './statistics';
 import { parseFileStructure } from '@ai-scanner/parser';
 
@@ -103,6 +103,9 @@ function findDuplicateBlocks(files: ProjectFileEntry[]): { original: CodeBlock; 
   return duplicates;
 }
 
+// Everyone knows what 1000, 1024, 3600 and 86400 are for
+const MAGIC_NUMBER = /(?:===|==|!==|!=|>|<|>=|<=|\+|-|\*|\/)\s*(?!(?:1000|1024|3600|86400)\b)[0-9]{4,9}\b/;
+
 export function analyzeCodeQuality(files: ProjectFileEntry[]): QualityAnalysisResult {
   const issues: ScanIssue[] = [];
   let deadCodeInstances = 0;
@@ -117,6 +120,9 @@ export function analyzeCodeQuality(files: ProjectFileEntry[]): QualityAnalysisRe
     const lines = file.content.split(/\r?\n/);
     totalComparedLines += lines.length;
     const structure = parseFileStructure(file.content, file.path);
+    const isProgram = detectLanguageFromFilename(file.path)?.category === 'programming';
+    let source: SourceText | undefined;
+    const getSource = () => (source ??= new SourceText(file.content, file.path));
 
     // 1. Large Files & God Classes
     if (lines.length > 500) {
@@ -161,7 +167,7 @@ export function analyzeCodeQuality(files: ProjectFileEntry[]): QualityAnalysisRe
 
       // Dead code: statement directly after return/throw
       const unreachable = findUnreachableLine(lines, i);
-      if (unreachable !== null) {
+      if (unreachable !== null && getSource().isCode(i, line.search(/\S/))) {
         deadCodeInstances++;
         issues.push({
           id: `qual-deadcode-${file.path}-${lineNum}`,
@@ -178,11 +184,13 @@ export function analyzeCodeQuality(files: ProjectFileEntry[]): QualityAnalysisRe
 
       // Magic numbers
       if (
-        /(?:===|==|!==|!=|>|<|>=|<=|\+|-|\*|\/)\s*([0-9]{4,9})\b/.test(line) &&
+        isProgram &&
+        MAGIC_NUMBER.test(line) &&
         !line.includes('const') &&
         !line.includes('PORT') &&
         !line.includes('STATUS') &&
-        !line.includes('//')
+        !line.includes('//') &&
+        getSource().matchesCode(i, line, MAGIC_NUMBER)
       ) {
         issues.push({
           id: `qual-magicnum-${file.path}-${lineNum}`,
@@ -203,7 +211,8 @@ export function analyzeCodeQuality(files: ProjectFileEntry[]): QualityAnalysisRe
         !line.includes('for (') &&
         !line.includes('for(') &&
         !line.includes('.map(') &&
-        !line.includes('.reduce(')
+        !line.includes('.reduce(') &&
+        getSource().matchesCode(i, line, /(?:const|let|var)\s+[a-z]\s*=/)
       ) {
         issues.push({
           id: `qual-badname-${file.path}-${lineNum}`,
