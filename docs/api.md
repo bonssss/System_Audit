@@ -67,7 +67,7 @@ curl -b cookies.txt -H 'Content-Type: application/json' \
 | Request | Notes |
 | :--- | :--- |
 | `GET /api/scans/{id}` | One scan with its findings (most serious first), packages, languages, statistics, import map and `notices`. Also accepts a project's id and then returns its newest scan |
-| `PATCH /api/issues/{id}` | Body: `status`, one of `OPEN`, `CONFIRMED`, `RESOLVED`, `FALSE_POSITIVE`, `MUTED` |
+| `PATCH /api/issues/{id}` | Body: `status`, one of `OPEN`, `CONFIRMED`, `RESOLVED`, `FALSE_POSITIVE`, `MUTED`, `IN_TESTS` |
 | `GET /api/reports/{scanId}/download?format=HTML` | `HTML`, `PDF`, `CSV` or `JSON`. `PDF` returns a printable HTML page |
 
 ## Projects

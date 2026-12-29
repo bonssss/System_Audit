@@ -19,7 +19,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         scans: {
           orderBy: { createdAt: 'desc' },
           include: {
-            _count: { select: { issues: true } },
+            _count: { select: { issues: { where: { status: { not: 'IN_TESTS' } } } } },
             statistics: true,
             languages: true,
             issues: {

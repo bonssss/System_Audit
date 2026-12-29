@@ -5,15 +5,42 @@ export interface PerformanceAnalysisResult {
   issues: ScanIssue[];
 }
 
+// Data and text, where words such as "for" and "while" mean nothing
+const NOT_CODE = /\.(?:json|lock|mdx?|rst|txt|adoc)$/i;
+
+/**
+ * For every line of Python, the lines on which the loops around it start, outermost first.
+ * Python has no closing braces, so this follows the indentation. A loop's own first line is outside it.
+ */
+function findPythonLoops(lines: string[]): number[][] {
+  let open: { indent: number; start: number }[] = [];
+  let docstring = '';
+  return lines.map((line, i) => {
+    const text = line.trim();
+    const quotes = text.match(/"""|'''/g) ?? [];
+    const wasInDocstring = docstring !== '';
+    for (const quote of quotes) {
+      if (!docstring) docstring = quote;
+      else if (docstring === quote) docstring = '';
+    }
+    if (text && !wasInDocstring && !text.startsWith('#')) {
+      const indent = line.search(/\S/);
+      open = open.filter((loop) => loop.indent < indent);
+    }
+    const around = open.map((loop) => loop.start);
+    if (!wasInDocstring && /^(?:(?:async\s+)?for\s.+\sin\b|while\b)/.test(text)) open.push({ indent: line.search(/\S/), start: i + 1 });
+    return around;
+  });
+}
+
 export function analyzePerformance(files: ProjectFileEntry[]): PerformanceAnalysisResult {
   const issues: ScanIssue[] = [];
 
   for (const file of files) {
-    if (file.path.endsWith('.json') || file.path.endsWith('.lock') || file.path.endsWith('.md')) {
-      continue;
-    }
+    if (NOT_CODE.test(file.path)) continue;
 
     const lines = file.content.split(/\r?\n/);
+    const pythonLoops = file.path.endsWith('.py') ? findPythonLoops(lines) : null;
     let loopDepth = 0;
     let loopStartLine = 0;
 
@@ -23,9 +50,13 @@ export function analyzePerformance(files: ProjectFileEntry[]): PerformanceAnalys
       const trimmed = line.trim();
 
       // 1. Check loop nesting
-      const isLoop = /\b(for\s*\(|while\s*\(|for\s+[a-zA-Z0-9_]+\s+in|\.forEach\(|\.map\(|\.flatMap\()/i.test(trimmed);
+      const isLoop = pythonLoops
+        ? (pythonLoops[i + 1]?.includes(lineNum) ?? false)
+        : /\b(for\s*\(|while\s*\(|for\s+[a-zA-Z0-9_]+\s+in|\.forEach\(|\.map\(|\.flatMap\()/i.test(trimmed);
+      if (pythonLoops) loopDepth = pythonLoops[i].length;
       if (isLoop) {
         if (loopDepth === 0) loopStartLine = lineNum;
+        else if (pythonLoops) loopStartLine = pythonLoops[i][0];
         loopDepth++;
         if (loopDepth >= 3) {
           issues.push({
@@ -42,8 +73,9 @@ export function analyzePerformance(files: ProjectFileEntry[]): PerformanceAnalys
         }
       }
 
-      // Check loop closure roughly
-      if (trimmed.includes('}') || (trimmed.endsWith(')') && isLoop)) {
+      // Check loop closure roughly. Ruby and shell loops close with a word.
+      if (pythonLoops) loopDepth = pythonLoops[i].length;
+      else if (/^(?:end|done)\b/.test(trimmed) || trimmed.includes('}') || (trimmed.endsWith(')') && isLoop)) {
         loopDepth = Math.max(0, loopDepth - 1);
       }
 

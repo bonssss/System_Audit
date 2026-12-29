@@ -25,6 +25,13 @@ test('an open critical finding caps the grade at C', () => {
   assert.notEqual(calculateProjectScores([issue('DEPENDENCY', 'CRITICAL', 'FALSE_POSITIVE')], good).grade, 'C');
 });
 
+test('small flaws count per 1,000 lines of code, security holes do not', () => {
+  const score = (codeLines: number, category: IssueCategory) =>
+    calculateProjectScores(Array.from({ length: 10 }, () => issue(category, 'MEDIUM')), { ...good, codeLines });
+  assert.deepEqual([0, 200, 1000, 5000].map((n) => score(n, 'CODE_QUALITY').quality), [50, 50, 50, 90]);
+  assert.deepEqual([0, 200, 1000, 5000].map((n) => score(n, 'SECURITY').security), [50, 50, 50, 50]);
+});
+
 test('scores can reach 0', () => {
   assert.equal(calculateProjectScores(Array.from({ length: 5 }, () => issue('SECURITY', 'CRITICAL')), good).security, 0);
 });

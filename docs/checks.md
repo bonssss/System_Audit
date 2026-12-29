@@ -20,7 +20,7 @@ A test keeps this list complete: `npm test` fails when a check is added to the a
 | `DEP-VULN-001` | Set by the advisory | Packages with a known vulnerability, see below |
 | `API-AUTH-001` | High | Next.js route handlers that change data in a file that never mentions a sign-in check |
 
-Secrets are masked before a finding is saved. Which files are checked depends on the language: the security patterns mainly cover JavaScript, TypeScript, Python, Java, PHP, C#, Go and Ruby.
+Secrets are masked before a finding is saved. Database addresses in files such as `.env.example` are ignored when the password is clearly made up, such as `password`. Which files are checked depends on the language: the security patterns mainly cover JavaScript, TypeScript, Python, Java, PHP, C#, Go and Ruby.
 
 ### Known vulnerable packages
 
@@ -46,7 +46,7 @@ The built-in list has 7 entries for 6 packages: `jsonwebtoken`, `lodash`, `axios
 
 | Check | Risk | Looks for |
 | :--- | :--- | :--- |
-| `PERF-NESTEDLOOP-001` | High | Loops nested three or more deep |
+| `PERF-NESTEDLOOP-001` | High | Loops nested three or more deep. In Python, list comprehensions are not counted |
 | `PERF-NPLUS1-001` | High | Database queries and requests inside a loop |
 | `PERF-SYNCIO-001` | High | Blocking calls such as `fs.readFileSync` and `time.sleep` |
 | `PERF-UNBOUND-001` | Medium | Queries that load a whole table |
@@ -58,8 +58,8 @@ The built-in list has 7 entries for 6 packages: `jsonwebtoken`, `lodash`, `axios
 | :--- | :--- | :--- |
 | `ARCH-CIRCULAR-001` | High | Files that import each other in a circle (JavaScript, TypeScript, Vue and Python; relative imports only) |
 | `ARCH-LAYER-001` | Medium | Domain, entity or model files that import controllers, views or components |
-| `QUAL-LONGMETHOD-001` | High, Medium | Functions with a complexity over 10; High when over 20 |
-| `QUAL-DEEPNEST-001` | Medium | Conditions and loops nested inside four or more levels |
+| `QUAL-LONGMETHOD-001` | High, Medium | Functions with a complexity over 10; High when over 20. Only a function's first 50 lines are read |
+| `QUAL-DEEPNEST-001` | Medium | Conditions and loops nested more than four levels deep |
 | `QUAL-GODCLASS-001` | High, Medium | Files over 500 lines (High when over 1,000), classes in files with more than 25 methods, and files that are very hard to maintain |
 | `QUAL-DEADCODE-001` | Low | Code after a `return` or `throw` |
 | `QUAL-MAGICNUM-001` | Low | Unexplained numbers of four digits or more |
@@ -85,6 +85,10 @@ Every area starts at 100 and loses points for each finding:
 | :--- | :--- | :--- | :--- | :--- |
 | 25 | 12 | 5 | 2 | 0.5 |
 
+In projects with more than 1,000 lines of code, the points count per 1,000 lines, so that large projects are not marked down for their size. A finding in 5,000 lines costs a fifth of the points above. Lines in tests, styles, data and documents are not counted.
+
+Security and Tests always lose the full points. A security hole is as dangerous in a large project as in a small one.
+
 An area cannot go below 0. The overall score is a weighted average:
 
 | Area | Weight | Findings that count |
@@ -100,6 +104,12 @@ An area cannot go below 0. The overall score is a weighted average:
 Documentation and tests therefore reach at most 93.
 
 An open critical finding limits the overall score to 69. Without that limit, good scores elsewhere would hide it. Findings marked "Not a problem" in the previous scan do not count.
+
+### Findings in tests
+
+Tests often contain bad code on purpose, so their findings are listed under **In your tests** and do not lower the score. A file counts as a test by its place or name, such as `tests/`, `__tests__/`, `fixtures/`, `cart.test.ts`, `test_cart.py` or `CartTest.java`.
+
+Two kinds still count in tests: skipped tests, and secrets with a critical risk, such as real AWS keys.
 
 The numbers are in [`calculator.ts`](../packages/shared/src/scoring/calculator.ts).
 

@@ -20,7 +20,8 @@ const isUrgent = (issue: ScanIssue) => issue.severity === 'CRITICAL' || issue.se
 const GROUPS = [
   { id: 'first', title: 'Fix these first', hint: 'Critical and high risk', has: (i: ScanIssue) => isOpenFinding(i) && isUrgent(i) },
   { id: 'later', title: 'Fix when you can', hint: 'Lower risk', has: (i: ScanIssue) => isOpenFinding(i) && !isUrgent(i) },
-  { id: 'done', title: 'Dealt with', hint: 'Fixed or not a problem', has: (i: ScanIssue) => !isOpenFinding(i) },
+  { id: 'done', title: 'Dealt with', hint: 'Fixed or not a problem', has: (i: ScanIssue) => !isOpenFinding(i) && i.status !== 'IN_TESTS' },
+  { id: 'tests', title: 'In your tests', hint: 'Often there on purpose, so these don’t count', has: (i: ScanIssue) => i.status === 'IN_TESTS' },
 ];
 
 interface FindingsListProps {
@@ -220,13 +221,13 @@ function Finding({ issue, isExpanded, isSaving, onToggle, onStatus }: FindingPro
           )}
 
           <div className="flex flex-wrap items-center gap-2">
-            {isOpen ? (
+            {isOpen || issue.status === 'IN_TESTS' ? (
               <>
                 <button
                   type="button"
                   disabled={isSaving}
                   onClick={() => onStatus('RESOLVED')}
-                  className={primaryButton}
+                  className={isOpen ? primaryButton : secondaryButton}
                 >
                   Mark as fixed
                 </button>

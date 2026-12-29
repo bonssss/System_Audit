@@ -61,4 +61,5 @@ test('headline counts open findings only', () => {
   assert.equal(scanHeadline([issue('CRITICAL', 'RESOLVED'), issue('HIGH')]), 'Nothing critical, but 1 high-risk problem to fix');
   assert.equal(scanHeadline([issue('LOW')]), 'Nothing urgent to fix');
   assert.equal(scanHeadline([issue('HIGH', 'FALSE_POSITIVE')]), 'All findings dealt with');
+  assert.equal(scanHeadline([issue('CRITICAL', 'IN_TESTS')]), 'No problems found outside the tests');
 });

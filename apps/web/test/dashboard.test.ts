@@ -30,6 +30,7 @@ test('findings marked as not a problem are not counted, fixed ones are', () => {
     { scanId: '1', severity: 'HIGH', status: 'RESOLVED', count: 1 },
     { scanId: '1', severity: 'HIGH', status: 'FALSE_POSITIVE', count: 5 },
     { scanId: '1', severity: 'LOW', status: 'OPEN', count: 4 },
+    { scanId: '1', severity: 'CRITICAL', status: 'IN_TESTS', count: 7 },
   ]);
   assert.deepEqual(found.get('1'), { urgent: 3, other: 4 });
 });

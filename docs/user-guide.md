@@ -46,6 +46,8 @@ The headline says what to do first. Below it are three tabs.
 - **Not a problem** for false alarms. The next scan of the project remembers this, and the finding no longer lowers the score.
 - **Reopen** undoes either one.
 
+Findings in test files are listed under **In your tests**. They don't count, because test code is often bad on purpose. [What counts as a test](checks.md#findings-in-tests)
+
 Marking a finding does not change the score straight away. Scan again to get a new score.
 
 ## Understand the score

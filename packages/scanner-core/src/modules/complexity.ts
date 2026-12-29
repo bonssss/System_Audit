@@ -9,7 +9,7 @@ export interface ComplexityAnalysisResult {
   issues: ScanIssue[];
 }
 
-export function analyzeComplexity(files: ProjectFileEntry[]): ComplexityAnalysisResult {
+export function analyzeComplexity(files: ProjectFileEntry[], isTest: (path: string) => boolean): ComplexityAnalysisResult {
   let totalCyclomatic = 0;
   let totalCognitive = 0;
   let totalMaintainability = 0;
@@ -22,14 +22,16 @@ export function analyzeComplexity(files: ProjectFileEntry[]): ComplexityAnalysis
     }
 
     const cyclo = calculateCyclomaticComplexity(file.content);
-    const cogn = calculateCognitiveComplexity(file.content);
+    const cogn = calculateCognitiveComplexity(file.content, file.path.endsWith('.py'));
     const linesCount = file.content.split(/\r?\n/).length;
     const mi = calculateMaintainabilityIndex(linesCount, cyclo.cyclomaticComplexity, 15);
 
     totalCyclomatic += cyclo.cyclomaticComplexity;
     totalCognitive += cogn.cognitiveComplexity;
-    totalMaintainability += mi;
-    analyzedFileCount++;
+    if (!isTest(file.path)) {
+      totalMaintainability += mi;
+      analyzedFileCount++;
+    }
 
     // High complexity function issues
     for (const func of cyclo.highComplexityFunctions) {
@@ -40,7 +42,7 @@ export function analyzeComplexity(files: ProjectFileEntry[]): ComplexityAnalysis
         description: `Function \`${func.name}\` has cyclomatic complexity of ${func.complexity}, indicating excessive branching paths.`,
         category: 'COMPLEXITY',
         severity: func.complexity > 20 ? 'HIGH' : 'MEDIUM',
-        location: { filePath: file.path, startLine: func.line, endLine: func.line + 20 },
+        location: { filePath: file.path, startLine: func.line, endLine: func.endLine },
         status: 'OPEN',
         createdAt: new Date().toISOString(),
       });
@@ -52,7 +54,7 @@ export function analyzeComplexity(files: ProjectFileEntry[]): ComplexityAnalysis
         id: `comp-nest-${file.path}-${nest.line}`,
         ruleId: 'QUAL-DEEPNEST-001',
         title: `Excessive Control Flow Nesting (Depth: ${nest.depth})`,
-        description: `Block nesting level (${nest.depth}) exceeds maximum recommended depth of 4.`,
+        description: `Conditions and loops are nested ${nest.depth} levels deep here. The recommended maximum is 4.`,
         category: 'COMPLEXITY',
         severity: 'MEDIUM',
         location: { filePath: file.path, startLine: nest.line, endLine: nest.line, snippet: nest.snippet },

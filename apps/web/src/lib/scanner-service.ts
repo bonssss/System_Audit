@@ -132,7 +132,7 @@ export async function executeProjectScan(projectId: string, files: ProjectFileEn
     const result = await new ProjectScanner().runScan(files, {
       projectId,
       scanId,
-      initialStatus: (issue) => dismissed.get(findingKey({ ...issue, ...issue.location })) ?? 'OPEN',
+      previousStatus: (issue) => dismissed.get(findingKey({ ...issue, ...issue.location })),
     });
     const { scores, metrics } = result;
 

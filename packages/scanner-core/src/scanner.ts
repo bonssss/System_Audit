@@ -1,6 +1,7 @@
 import {
   calculateProjectScores,
   compareSeverity,
+  isTestPath,
   ScanIssue,
   ScanResult,
   STANDARD_RULES,
@@ -35,15 +36,30 @@ const MAX_ANALYZED_FILE_LENGTH = 1_000_000;
 // Beyond this a longer list helps nobody, and one generated file can produce over 100,000
 const MAX_FINDINGS = 5_000;
 
+const byImportance = (a: ScanIssue, b: ScanIssue) =>
+  Number(a.status === 'IN_TESTS') - Number(b.status === 'IN_TESTS') || compareSeverity(a, b);
+
 // Scanning runs on the server's only thread; this lets other requests through
 const breathe = () => new Promise<void>((resolve) => setImmediate(resolve));
 const FILES_BETWEEN_BREAKS = 50;
 
+/** Archives often hold everything in one folder. Its name says nothing about the files, even if it is "test". */
+function commonFolder(files: ProjectFileEntry[]): string {
+  const folder = files[0]?.path.match(/^[^/]+\//)?.[0] ?? '';
+  return files.every((f) => f.path.startsWith(folder)) ? folder : '';
+}
+
+/** Findings in test files don't count, except skipped tests and real keys, which are a problem anywhere */
+function isOnlyInTests(issue: ScanIssue, isTest: (path: string) => boolean): boolean {
+  if (issue.category === 'TESTS' || (issue.ruleId === 'SEC-SECRET-001' && issue.severity === 'CRITICAL')) return false;
+  return isTest(issue.location.filePath);
+}
+
 export interface ScanOptions {
   projectId: string;
   scanId?: string;
-  /** The status a finding starts with, for example because an earlier scan's reader dismissed it */
-  initialStatus?: (issue: ScanIssue) => ScanIssue['status'];
+  /** The status a finding had before, for example because an earlier scan's reader dismissed it */
+  previousStatus?: (issue: ScanIssue) => ScanIssue['status'] | undefined;
 }
 
 export class ProjectScanner {
@@ -54,6 +70,8 @@ export class ProjectScanner {
     const files = originalFiles.filter((f) => f.content.length <= MAX_ANALYZED_FILE_LENGTH).map(truncateLongLines);
     const skippedCount = originalFiles.length - files.length;
     const scanId = options.scanId || `scan-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
+    const root = commonFolder(originalFiles);
+    const isTest = (path: string) => isTestPath(path.slice(root.length));
     const allIssues: ScanIssue[] = [];
     // Not push(...issues): spreading a very long list overflows the call stack
     const addIssues = (issues: ScanIssue[]) => {
@@ -81,7 +99,7 @@ export class ProjectScanner {
 
     // 3. Complexity & Maintainability
     await breathe();
-    const complexityResult = analyzeComplexity(files);
+    const complexityResult = analyzeComplexity(files, isTest);
     addIssues(complexityResult.issues);
 
     // 4. Dependency & CVE Analysis
@@ -130,7 +148,8 @@ export class ProjectScanner {
       files,
       complexityResult.cyclomaticComplexity,
       complexityResult.cognitiveComplexity,
-      complexityResult.maintainabilityIndex
+      complexityResult.maintainabilityIndex,
+      isTest
     );
 
     statsResult.metrics.duplicateLinesCount = qualityResult.duplicateLinesCount;
@@ -140,8 +159,8 @@ export class ProjectScanner {
     // 13. Scoring & AI Remediation Enrichment
     await breathe();
 
-    if (options.initialStatus) {
-      for (const issue of allIssues) issue.status = options.initialStatus(issue);
+    for (const issue of allIssues) {
+      issue.status = options.previousStatus?.(issue) ?? (isOnlyInTests(issue, isTest) ? 'IN_TESTS' : 'OPEN');
     }
 
     // Scores count every finding; only the list that is kept gets shortened
@@ -149,8 +168,9 @@ export class ProjectScanner {
       hasReadme: docResult.hasReadme,
       hasTests: testResult.hasTests,
       maintainabilityIndex: complexityResult.maintainabilityIndex,
+      codeLines: statsResult.scoredLines,
     });
-    const keptIssues = allIssues.length > MAX_FINDINGS ? [...allIssues].sort(compareSeverity).slice(0, MAX_FINDINGS) : allIssues;
+    const keptIssues = allIssues.length > MAX_FINDINGS ? [...allIssues].sort(byImportance).slice(0, MAX_FINDINGS) : allIssues;
 
     const notices: string[] = [];
     if (skippedCount > 0) {

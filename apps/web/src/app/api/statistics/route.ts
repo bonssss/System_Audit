@@ -64,7 +64,7 @@ export async function GET() {
         ...(found.get(s.id) ?? { urgent: 0, other: 0 }),
       })),
       dealtWith: groups
-        .filter((g) => newestIds.has(g.scanId) && !OPEN_STATUSES.includes(g.status))
+        .filter((g) => newestIds.has(g.scanId) && !OPEN_STATUSES.includes(g.status) && g.status !== 'IN_TESTS')
         .reduce((n, g) => n + g.count, 0),
       ...breakDown(openByRule.map((g) => ({ ...g, count: g._count._all }))),
       scores: newest.length
