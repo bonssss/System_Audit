@@ -1,5 +1,5 @@
 import { ProjectScanner, ProjectFileEntry } from '@ai-scanner/scanner-core';
-import { ScanResult } from '@ai-scanner/shared';
+import { ScanIssue, ScanResult } from '@ai-scanner/shared';
 import { generateJsonReport } from '@ai-scanner/reports';
 import { db } from './db';
 import { logger } from './logger';
@@ -102,15 +102,15 @@ export async function failStuckScans(userId: string): Promise<void> {
   });
 }
 
-type FindingIdentity = { ruleId: string; filePath: string; title: string; snippet: string | null };
+type FindingIdentity = { ruleId: string; filePath: string; title: string; snippet?: string | null };
 // Without the line number, which changes whenever code above it does
-const findingKey = (f: FindingIdentity) => JSON.stringify([f.ruleId, f.filePath, f.snippet || f.title]);
+const findingKey = (f: FindingIdentity) => JSON.stringify([f.ruleId, cleanUtf8(f.filePath), cleanUtf8(f.snippet || f.title)]);
 
 /**
  * Findings marked "Not a problem" in the project's previous scan, so the answer has to be given
  * only once. "Fixed" is not carried over: a finding that is still found was not fixed.
  */
-async function loadDismissed(projectId: string): Promise<Map<string, string>> {
+async function loadDismissed(projectId: string): Promise<Map<string, ScanIssue['status']>> {
   const previous = await db.scan.findFirst({
     where: { projectId, status: 'COMPLETED' },
     orderBy: { createdAt: 'desc' },
@@ -121,35 +121,37 @@ async function loadDismissed(projectId: string): Promise<Map<string, string>> {
       },
     },
   });
-  return new Map(previous?.issues.map((i) => [findingKey(i), i.status]));
+  return new Map(previous?.issues.map((i) => [findingKey(i), i.status as ScanIssue['status']]));
 }
 
 export async function executeProjectScan(projectId: string, files: ProjectFileEntry[]): Promise<ScanResult> {
   const { id: scanId } = await db.scan.create({ data: { projectId, status: 'RUNNING' } });
 
   try {
-    const result = await new ProjectScanner().runScan(files, { projectId, scanId });
-    const { scores, metrics } = result;
     const dismissed = await loadDismissed(projectId);
-
-    const issues = result.issues.map((iss) => {
-      const row = {
-        scanId,
-        ruleId: cleanUtf8(iss.ruleId),
-        title: cleanUtf8(iss.title),
-        description: cleanUtf8(iss.description),
-        category: cleanUtf8(iss.category),
-        severity: cleanUtf8(iss.severity),
-        filePath: cleanUtf8(iss.location.filePath),
-        startLine: iss.location.startLine,
-        endLine: iss.location.endLine,
-        snippet: cleanUtf8(iss.location.snippet),
-        cwe: iss.cwe ? cleanUtf8(iss.cwe) : null,
-        owaspCategory: iss.owaspCategory ? cleanUtf8(iss.owaspCategory) : null,
-        remediationJson: iss.remediation ? cleanUtf8(JSON.stringify(iss.remediation)) : null,
-      };
-      return { ...row, status: dismissed.get(findingKey(row)) ?? 'OPEN' };
+    const result = await new ProjectScanner().runScan(files, {
+      projectId,
+      scanId,
+      initialStatus: (issue) => dismissed.get(findingKey({ ...issue, ...issue.location })) ?? 'OPEN',
     });
+    const { scores, metrics } = result;
+
+    const issues = result.issues.map((iss) => ({
+      scanId,
+      ruleId: cleanUtf8(iss.ruleId),
+      title: cleanUtf8(iss.title),
+      description: cleanUtf8(iss.description),
+      category: cleanUtf8(iss.category),
+      severity: cleanUtf8(iss.severity),
+      filePath: cleanUtf8(iss.location.filePath),
+      startLine: iss.location.startLine,
+      endLine: iss.location.endLine,
+      snippet: cleanUtf8(iss.location.snippet),
+      cwe: iss.cwe ? cleanUtf8(iss.cwe) : null,
+      owaspCategory: iss.owaspCategory ? cleanUtf8(iss.owaspCategory) : null,
+      remediationJson: iss.remediation ? cleanUtf8(JSON.stringify(iss.remediation)) : null,
+      status: iss.status,
+    }));
     for (let i = 0; i < issues.length; i += ISSUES_PER_INSERT) {
       await db.issue.createMany({ data: issues.slice(i, i + ISSUES_PER_INSERT) });
     }

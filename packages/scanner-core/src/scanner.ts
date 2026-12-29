@@ -42,6 +42,8 @@ const FILES_BETWEEN_BREAKS = 50;
 export interface ScanOptions {
   projectId: string;
   scanId?: string;
+  /** The status a finding starts with, for example because an earlier scan's reader dismissed it */
+  initialStatus?: (issue: ScanIssue) => ScanIssue['status'];
 }
 
 export class ProjectScanner {
@@ -137,6 +139,10 @@ export class ProjectScanner {
 
     // 13. Scoring & AI Remediation Enrichment
     await breathe();
+
+    if (options.initialStatus) {
+      for (const issue of allIssues) issue.status = options.initialStatus(issue);
+    }
 
     // Scores count every finding; only the list that is kept gets shortened
     const scores = calculateProjectScores(allIssues, {

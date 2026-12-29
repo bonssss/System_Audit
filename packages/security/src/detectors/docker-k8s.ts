@@ -4,6 +4,7 @@ export function detectDockerIssues(content: string, filePath: string): ScanIssue
   const issues: ScanIssue[] = [];
   const lines = content.split(/\r?\n/);
   let hasUserDirective = false;
+  const stages = new Set<string>();
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim();
@@ -13,7 +14,10 @@ export function detectDockerIssues(content: string, filePath: string): ScanIssue
     if (line.startsWith('FROM ')) {
       const parts = line.split(/\s+/);
       const image = parts[1] || '';
-      if (image.endsWith(':latest') || !image.includes(':')) {
+      const isEarlierStage = stages.has(image.toLowerCase());
+      if (parts[2]?.toUpperCase() === 'AS' && parts[3]) stages.add(parts[3].toLowerCase());
+      // "scratch" is Docker's empty image and has no versions
+      if (!isEarlierStage && image !== 'scratch' && (image.endsWith(':latest') || !image.includes(':'))) {
         issues.push({
           id: `dock-latest-${lineNum}`,
           ruleId: 'DOCK-TAG-001',

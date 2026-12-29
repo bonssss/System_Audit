@@ -40,6 +40,15 @@ test('"Not a problem" carries over to the next scan, even when the line moves', 
   assert.equal(statusOf('SEC-CRYPTO-001'), 'OPEN');
 });
 
+test('a dismissed false alarm no longer lowers the score', async () => {
+  const before = await scan('eval(input);\n');
+  assert.ok(before.scores.overall <= 69, 'an open critical finding caps the score');
+  previous = { issues: saved.filter((i) => i.ruleId === 'SEC-CMDI-001').map((i) => ({ ...i, status: 'FALSE_POSITIVE' })) };
+  const after = await scan('eval(input);\n');
+  assert.ok(after.scores.overall > 69, String(after.scores.overall));
+  assert.equal(after.scores.security, 100);
+});
+
 test('a scan that cannot be saved is marked as failed without internal details', async () => {
   fakeDb.statistics.create = async () => {
     throw new Error('relation "Statistics" does not exist');

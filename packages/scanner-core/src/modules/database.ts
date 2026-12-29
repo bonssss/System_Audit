@@ -19,6 +19,16 @@ function countSqlColumns(lines: string[], createTableIndex: number): number {
   return count;
 }
 
+/** Whether the Prisma model around the given line has a relation that uses this field first */
+function isRelationField(lines: string[], index: number, fieldName: string): boolean {
+  let start = index;
+  while (start > 0 && !lines[start].trim().startsWith('model ')) start--;
+  for (let i = start; i < lines.length && lines[i].trim() !== '}'; i++) {
+    if (lines[i].match(/@relation\(.*?fields:\s*\[\s*(\w+)/)?.[1] === fieldName) return true;
+  }
+  return false;
+}
+
 export function analyzeDatabase(files: ProjectFileEntry[]): DatabaseAnalysisResult {
   const models: DatabaseModel[] = [];
   const issues: ScanIssue[] = [];
@@ -30,6 +40,7 @@ export function analyzeDatabase(files: ProjectFileEntry[]): DatabaseAnalysisResu
     if (baseName.endsWith('.prisma')) {
       const lines = file.content.split(/\r?\n/);
       let currentModel: DatabaseModel | null = null;
+      let foreignKeys: { fieldName: string; line: string; lineNum: number }[] = [];
 
       for (let i = 0; i < lines.length; i++) {
         const line = lines[i].trim();
@@ -46,11 +57,30 @@ export function analyzeDatabase(files: ProjectFileEntry[]): DatabaseAnalysisResu
             relationships: [],
           };
           models.push(currentModel);
+          foreignKeys = [];
           continue;
         }
 
         if (currentModel) {
           if (line === '}') {
+            // Checked at the end of the model, because @@index lines come after the fields
+            for (const { fieldName, line: snippet, lineNum: fieldLine } of foreignKeys) {
+              // An index on several fields also serves lookups by its first one
+              const isIndexed = currentModel.indexes.some((index) => index.match(/\(\s*(?:fields:\s*)?\[\s*(\w+)/)?.[1] === fieldName);
+              if (isIndexed) continue;
+              currentModel.missingIndexes.push(fieldName);
+              issues.push({
+                id: `db-noidx-${currentModel.name}-${fieldName}`,
+                ruleId: 'DB-INDEX-001',
+                title: `Missing Database Index on Foreign Key \`${currentModel.name}.${fieldName}\``,
+                description: `Foreign key column \`${fieldName}\` in model \`${currentModel.name}\` lacks an explicit index, degrading JOIN and filter performance.`,
+                category: 'DATABASE',
+                severity: 'MEDIUM',
+                location: { filePath: file.path, startLine: fieldLine, endLine: fieldLine, snippet },
+                status: 'OPEN',
+                createdAt: new Date().toISOString(),
+              });
+            }
             currentModel = null;
             continue;
           }
@@ -59,25 +89,10 @@ export function analyzeDatabase(files: ProjectFileEntry[]): DatabaseAnalysisResu
             currentModel.indexes.push(line);
           } else if (line && !line.startsWith('//') && !line.startsWith('@@')) {
             currentModel.fieldsCount++;
-            // Check foreign keys without index (e.g. userId String)
-            if (line.includes('Id ') && !line.includes('@id') && !line.includes('@unique')) {
-              const fieldName = line.split(/\s+/)[0];
-              // Check if index exists in model
-              const hasIdx = file.content.includes(`@@index([${fieldName}])`);
-              if (!hasIdx) {
-                currentModel.missingIndexes.push(fieldName);
-                issues.push({
-                  id: `db-noidx-${currentModel.name}-${fieldName}`,
-                  ruleId: 'DB-INDEX-001',
-                  title: `Missing Database Index on Foreign Key \`${currentModel.name}.${fieldName}\``,
-                  description: `Foreign key column \`${fieldName}\` in model \`${currentModel.name}\` lacks an explicit index, degrading JOIN and filter performance.`,
-                  category: 'DATABASE',
-                  severity: 'MEDIUM',
-                  location: { filePath: file.path, startLine: lineNum, endLine: lineNum, snippet: line },
-                  status: 'OPEN',
-                  createdAt: new Date().toISOString(),
-                });
-              }
+            const fieldName = line.split(/\s+/)[0];
+            // Only fields used by a relation in this model, so that ids of other things are left alone
+            if (!/@(?:id|unique)\b/.test(line) && isRelationField(lines, i, fieldName)) {
+              foreignKeys.push({ fieldName, line, lineNum });
             }
           }
         }
