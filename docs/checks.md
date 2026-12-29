@@ -1,6 +1,6 @@
 # Checks and scoring
 
-The scanner has 38 kinds of check. Each one matches patterns in the text of your files, so each can miss problems and raise false alarms. The same list, with advice for each check, is on the site under **Checks**.
+The scanner has 38 kinds of check. Each one matches patterns in the text of your files, so each can miss problems and raise false alarms. In the main programming languages, most checks skip matches inside strings and comments, such as sample code. The same list, with advice for each check, is on the site under **Checks**.
 
 A test keeps this list complete: `npm test` fails when a check is added to the app but not to this page.
 
@@ -46,7 +46,7 @@ The built-in list has 7 entries for 6 packages: `jsonwebtoken`, `lodash`, `axios
 
 | Check | Risk | Looks for |
 | :--- | :--- | :--- |
-| `PERF-NESTEDLOOP-001` | High | Loops nested three or more deep. In Python, list comprehensions are not counted |
+| `PERF-NESTEDLOOP-001` | Medium or high | Loops nested three deep (medium) or more (high). In Python, list comprehensions are not counted |
 | `PERF-NPLUS1-001` | High | Database queries and requests inside a loop |
 | `PERF-SYNCIO-001` | High | Blocking calls such as `fs.readFileSync` and `time.sleep` |
 | `PERF-UNBOUND-001` | Medium | Queries that load a whole table |
@@ -62,7 +62,7 @@ The built-in list has 7 entries for 6 packages: `jsonwebtoken`, `lodash`, `axios
 | `QUAL-DEEPNEST-001` | Medium | Conditions and loops nested more than four levels deep |
 | `QUAL-GODCLASS-001` | High, Medium | Files over 500 lines (High when over 1,000), classes in files with more than 25 methods, and files that are very hard to maintain |
 | `QUAL-DEADCODE-001` | Low | Code after a `return` or `throw` |
-| `QUAL-MAGICNUM-001` | Low | Unexplained numbers of four digits or more |
+| `QUAL-MAGICNUM-001` | Low | Unexplained numbers of four digits or more, except 1000, 1024, 3600 and 86400 |
 | `QUAL-BADNAME-001` | Info | One-letter variable names |
 | `QUAL-DUP-001` | Medium | The same six or more lines in two places |
 
@@ -74,8 +74,8 @@ The built-in list has 7 entries for 6 packages: `jsonwebtoken`, `lodash`, `axios
 | `TEST-MISSING-001` | High | No tests in a project with more than 5 code files |
 | `GIT-IGNORE-001` | Medium | No `.gitignore` |
 | `DOC-README-001` | Medium | No README |
-| `DOC-FIXME-001` | Medium | Comments marked `FIXME` |
-| `DOC-TODO-001` | Info | Comments marked `TODO`, `HACK` or `XXX` |
+| `DOC-FIXME-001` | Medium | Notes that start with `FIXME`, or have `FIXME:` in them |
+| `DOC-TODO-001` | Info | The same for `TODO`, `HACK` and `XXX` |
 
 ## Scoring
 
