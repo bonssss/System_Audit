@@ -57,8 +57,7 @@ export default function LandingPage() {
   const shown = [0, 1].flatMap((n) => areas.map((area) => ({ ...area.checks[n], area: area.title })));
 
   return (
-    // The bright sky is the point of this page, so it looks the same in both themes
-    <div data-landing className="light bg-background text-foreground [color-scheme:only_light]">
+    <div data-landing className="bg-background text-foreground">
       <LandingNav />
       <LandingHero />
 
@@ -123,10 +122,10 @@ export default function LandingPage() {
             </Feature>
             <Feature i={1} tag="Advice" title="Says how to fix it" text="Every problem comes with why it matters and what to do.">
               <pre className="space-y-3 text-sm leading-relaxed whitespace-pre-wrap break-words">
-                <code className="appear-item block p-3.5 rounded-2xl bg-rose-50 text-rose-900" style={at(5)}>
+                <code className="appear-item block p-3.5 rounded-2xl bg-rose-50 text-rose-900 dark:bg-rose-950 dark:text-rose-100" style={at(5)}>
                   {`"... WHERE id = '" + id + "'"`}
                 </code>
-                <code className="appear-item block p-3.5 rounded-2xl bg-emerald-50 text-emerald-900" style={at(9)}>
+                <code className="appear-item block p-3.5 rounded-2xl bg-emerald-50 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100" style={at(9)}>
                   {'"... WHERE id = $1", [id]'}
                 </code>
               </pre>
@@ -134,8 +133,8 @@ export default function LandingPage() {
             <Feature i={2} tag="Progress" title="Shows if it’s getting better" text="Scan again after a change and compare it with last time.">
               <div aria-hidden className="h-48 flex items-end gap-2.5 sm:gap-4">
                 {[38, 46, 44, 61, 69, 88].map((height, i, all) => (
-                  <span key={height} className="flex-1 h-full flex items-end rounded-t-2xl bg-[#e8effb]">
-                    <span className={`appear-item w-full rounded-t-2xl ${i === all.length - 1 ? 'bg-brand' : 'bg-[#9dbcf7]'}`} style={{ ...at(i + 5), height: `${height}%` }} />
+                  <span key={height} className="flex-1 h-full flex items-end rounded-t-2xl bg-[#e8effb] dark:bg-secondary">
+                    <span className={`appear-item w-full rounded-t-2xl ${i === all.length - 1 ? 'bg-brand' : 'bg-[#9dbcf7] dark:bg-[#3f6199]'}`} style={{ ...at(i + 5), height: `${height}%` }} />
                   </span>
                 ))}
               </div>
@@ -186,7 +185,7 @@ export default function LandingPage() {
           src="/sky/clouds.webp"
           alt=""
           loading="lazy"
-          className="absolute bottom-0 -left-[7%] w-[114%] h-[21rem] max-w-none object-cover object-top animate-drift"
+          className="absolute bottom-0 -left-[7%] w-[114%] h-[21rem] max-w-none object-cover object-top animate-drift night-cloud"
         />
         <Appear className="max-lg:hidden">
           <div aria-hidden className="appear-item absolute top-20 right-[4%]" style={at(4)}>

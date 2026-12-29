@@ -53,7 +53,7 @@ export function LandingExample() {
     <section id="example" className="relative m-3 pt-20 sm:pt-28 pb-10 sm:pb-24 rounded-[2rem] sky-photo overflow-hidden scroll-mt-0">
       <div aria-hidden className="absolute inset-0 bg-[linear-gradient(#1b2430,#333f4e_60%,#4a5868)] transition-opacity duration-1000" style={{ opacity: storm * 0.88 }} />
       <div aria-hidden className="absolute inset-0 rain transition-opacity duration-1000 motion-reduce:hidden" style={{ opacity: storm }} />
-      <div aria-hidden className="absolute -top-52 -right-52 sm:-top-60 sm:-right-60 w-96 h-96 sm:w-[46rem] sm:h-[46rem] rounded-full mix-blend-screen bg-[radial-gradient(circle,#fff6cf,rgb(255_236_160/0.5)_28%,transparent_68%)] transition-opacity duration-1000" style={{ opacity: storm ? 0 : 1 }} />
+      <div aria-hidden className="absolute -top-52 -right-52 sm:-top-60 sm:-right-60 w-96 h-96 sm:w-[46rem] sm:h-[46rem] rounded-full mix-blend-screen bg-[radial-gradient(circle,#fff6cf,rgb(255_236_160/0.5)_28%,transparent_68%)] dark:bg-[radial-gradient(circle,#f3f7ff_0_16%,rgb(150_185_255/0.35)_17%,transparent_60%)] transition-opacity duration-1000" style={{ opacity: storm ? 0 : 1 }} />
 
       <div className="relative">
         <SectionHeading onSky label="Example report" text="Fix a problem, *clear* the sky">

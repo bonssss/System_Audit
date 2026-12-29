@@ -35,9 +35,7 @@ html {
   scroll-behavior: smooth;
 }
 
-/* .light also works on part of a page, so that one can stay bright in dark mode */
-:root,
-.light {
+:root {
   --background: #ffffff;
   --foreground: #131313;
   --surface: #f5f6f8;
@@ -202,12 +200,21 @@ code, pre, .font-mono {
   background: linear-gradient(#0b1a35, #1b3560);
 }
 
-.dark .sky:not(.light *) {
+.dark .sky {
   background: linear-gradient(#050b18, #0d1f3f 50%, #23406f 82%, #3a5985);
+}
+
+/* Turns the white cloud photos into blue ones, as if lit by the moon */
+.dark .night-cloud {
+  filter: brightness(0.36) sepia(1) hue-rotate(180deg) saturate(1.7);
 }
 
 .sky-photo {
   background: linear-gradient(rgb(8 42 98 / 0.78), rgb(8 42 98 / 0.62) 45%, rgb(10 50 110 / 0.1)), #2f77c6 url('/sky/sky.webp') center / cover;
+}
+
+.dark .sky-photo {
+  background: linear-gradient(rgb(6 14 32 / 0.9), rgb(9 22 48 / 0.82) 45%, rgb(14 34 72 / 0.6)), #0d1f3f url('/sky/sky.webp') center / cover;
 }
 
 .rain {

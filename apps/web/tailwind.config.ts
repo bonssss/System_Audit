@@ -2,7 +2,7 @@ import type { Config } from 'tailwindcss';
 
 const config: Config = {
   // A .light part of the page keeps its light colours inside a dark one
-  darkMode: ['variant', '&:is(.dark *):not(.light *)'],
+  darkMode: ['variant', '&:is(.dark *)'],
   content: [
     './src/pages/**/*.{js,ts,jsx,tsx,mdx}',
     './src/components/**/*.{js,ts,jsx,tsx,mdx}',

@@ -39,12 +39,12 @@ export function LandingHero() {
       <img
         src="/sky/cloud.webp"
         alt=""
-        className="absolute max-lg:hidden top-[3rem] -left-[5%] w-[17vw] opacity-80 [translate:calc(var(--x)*-14px)_calc(var(--s)*220px)] animate-drift"
+        className="absolute max-lg:hidden top-[3rem] -left-[5%] w-[17vw] opacity-80 night-cloud [translate:calc(var(--x)*-14px)_calc(var(--s)*220px)] animate-drift"
       />
       <img
         src="/sky/cloud.webp"
         alt=""
-        className="absolute max-lg:hidden top-[7rem] -right-[7%] w-[22vw] opacity-90 [translate:calc(var(--x)*-26px)_calc(var(--s)*140px)] animate-drift [animation-direction:alternate-reverse]"
+        className="absolute max-lg:hidden top-[7rem] -right-[7%] w-[22vw] opacity-90 night-cloud [translate:calc(var(--x)*-26px)_calc(var(--s)*140px)] animate-drift [animation-direction:alternate-reverse]"
       />
       <div className="relative px-4 pt-28 sm:pt-32 text-center">
         <SkyLabel onSky>Checks your code before you ship</SkyLabel>
@@ -67,7 +67,7 @@ export function LandingHero() {
         <img
           src="/sky/clouds.webp"
           alt=""
-          className="absolute inset-y-0 -left-[7%] w-[114%] h-full max-w-none object-cover object-top pointer-events-none select-none [translate:calc(var(--x)*-12px)_calc(var(--s)*110px)] animate-drift"
+          className="absolute inset-y-0 -left-[7%] w-[114%] h-full max-w-none object-cover object-top pointer-events-none select-none night-cloud [translate:calc(var(--x)*-12px)_calc(var(--s)*110px)] animate-drift"
         />
         <div className="absolute inset-x-0 bottom-20 h-80 [translate:0_calc(var(--s)*-90px)]">
           <div className="absolute left-1/2 bottom-0 -ml-[30.5rem] [translate:calc(var(--x)*14px)_calc(var(--y)*10px)]">
@@ -86,7 +86,7 @@ export function LandingHero() {
       <img
         src="/sky/clouds.webp"
         alt=""
-        className={cn('absolute left-1/2 max-w-none pointer-events-none select-none w-[max(150%,1700px)] -ml-[max(75%,850px)] top-[calc(100%_-_11rem)] -scale-x-100 [translate:calc(var(--x)*30px)_calc(var(--s)*-60px)]')}
+        className="absolute left-1/2 max-w-none pointer-events-none select-none night-cloud w-[max(150%,1700px)] -ml-[max(75%,850px)] top-[calc(100%_-_11rem)] -scale-x-100 [translate:calc(var(--x)*30px)_calc(var(--s)*-60px)]"
       />
 
       <button
