@@ -59,7 +59,7 @@ The built-in list has 7 entries for 6 packages: `jsonwebtoken`, `lodash`, `axios
 | `ARCH-CIRCULAR-001` | High | Files that import each other in a circle (JavaScript, TypeScript, Vue and Python; relative imports only) |
 | `ARCH-LAYER-001` | Medium | Domain, entity or model files that import controllers, views or components |
 | `QUAL-LONGMETHOD-001` | High, Medium | Functions with a complexity over 10; High when over 20. Only a function's first 50 lines are read |
-| `QUAL-DEEPNEST-001` | Medium | Conditions and loops nested inside four or more levels |
+| `QUAL-DEEPNEST-001` | Medium | Conditions and loops nested more than four levels deep |
 | `QUAL-GODCLASS-001` | High, Medium | Files over 500 lines (High when over 1,000), classes in files with more than 25 methods, and files that are very hard to maintain |
 | `QUAL-DEADCODE-001` | Low | Code after a `return` or `throw` |
 | `QUAL-MAGICNUM-001` | Low | Unexplained numbers of four digits or more |
@@ -84,6 +84,10 @@ Every area starts at 100 and loses points for each finding:
 | Critical | High | Medium | Low | Info |
 | :--- | :--- | :--- | :--- | :--- |
 | 25 | 12 | 5 | 2 | 0.5 |
+
+In projects with more than 1,000 lines of code, the points count per 1,000 lines, so that large projects are not marked down for their size. A finding in 5,000 lines costs a fifth of the points above. Lines in tests, styles, data and documents are not counted.
+
+Security and Tests always lose the full points. A security hole is as dangerous in a large project as in a small one.
 
 An area cannot go below 0. The overall score is a weighted average:
 

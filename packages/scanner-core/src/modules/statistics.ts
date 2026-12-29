@@ -10,13 +10,16 @@ export interface ProjectFileEntry {
 export interface StatisticsResult {
   metrics: ProjectMetrics;
   languages: LanguageStat[];
+  /** Lines in programming languages, without tests. The score is relative to this. */
+  scoredLines: number;
 }
 
 export function analyzeProjectStatistics(
   files: ProjectFileEntry[],
   cyclomaticComplexity: number,
   cognitiveComplexity: number,
-  maintainabilityIndex: number
+  maintainabilityIndex: number,
+  isTest: (path: string) => boolean
 ): StatisticsResult {
   const folders = new Set<string>();
   let totalLines = 0;
@@ -26,6 +29,7 @@ export function analyzeProjectStatistics(
   let classesCount = 0;
   let functionsCount = 0;
   let interfacesCount = 0;
+  let scoredLines = 0;
 
   const langMap: Record<string, { filesCount: number; linesOfCode: number; blankLines: number; commentLines: number; color: string; name: string }> = {};
 
@@ -49,6 +53,7 @@ export function analyzeProjectStatistics(
     commentLines += lineStats.commentLines;
 
     if (langMeta?.category === 'programming') {
+      if (!isTest(file.path)) scoredLines += lineStats.codeLines;
       for (const { kind } of parseFileStructure(file.content, file.path).symbols) {
         if (kind === 'class') classesCount++;
         else if (kind === 'interface') interfacesCount++;
@@ -108,5 +113,5 @@ export function analyzeProjectStatistics(
     deadCodeInstances: 0,
   };
 
-  return { metrics, languages };
+  return { metrics, languages, scoredLines };
 }

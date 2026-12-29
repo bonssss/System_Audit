@@ -33,17 +33,18 @@ const NOT_COUNTED: ScanIssue['status'][] = ['FALSE_POSITIVE', 'MUTED', 'IN_TESTS
 // Averaging would let good scores elsewhere hide a critical finding, so one caps the grade at C
 const MAX_SCORE_WITH_CRITICAL = 69;
 
+/** Starts at 100 and loses points for every finding. With a size above 1, points count per 1,000 lines of code. */
 export function calculateCategoryScore(
   issues: ScanIssue[],
   categories: IssueCategory[],
-  baselineScore: number = 100
+  size: number = 1
 ): number {
   const categoryIssues = issues.filter((i) => categories.includes(i.category) && !NOT_COUNTED.includes(i.status));
   let penalty = 0;
   for (const issue of categoryIssues) {
     penalty += SEVERITY_PENALTIES[issue.severity] || 1;
   }
-  return Math.max(0, Math.min(100, Math.round(baselineScore - penalty)));
+  return Math.max(0, Math.min(100, Math.round(100 - penalty / size)));
 }
 
 export function determineGrade(score: number): ProjectGrade {
@@ -61,22 +62,27 @@ export function calculateProjectScores(
     hasReadme?: boolean;
     hasTests?: boolean;
     maintainabilityIndex?: number;
+    /** Lines of code without tests */
+    codeLines?: number;
   },
   weights: ScoreWeights = DEFAULT_WEIGHTS
 ): Scores {
+  // More code has more small flaws, so those are measured per 1,000 lines. Smaller projects count as 1,000.
+  // Security is not: a hole is as dangerous in a large project. Neither are tests, which are missing or skipped.
+  const size = Math.max(1, (customMetrics?.codeLines ?? 0) / 1000);
   const securityScore = calculateCategoryScore(issues, ['SECURITY', 'DEPENDENCY', 'API', 'DOCKER', 'KUBERNETES']);
-  const qualityScore = calculateCategoryScore(issues, ['CODE_QUALITY', 'GIT']);
-  const perfScore = calculateCategoryScore(issues, ['PERFORMANCE', 'DATABASE']);
-  const archScore = calculateCategoryScore(issues, ['ARCHITECTURE']);
+  const qualityScore = calculateCategoryScore(issues, ['CODE_QUALITY', 'GIT'], size);
+  const perfScore = calculateCategoryScore(issues, ['PERFORMANCE', 'DATABASE'], size);
+  const archScore = calculateCategoryScore(issues, ['ARCHITECTURE'], size);
   
   // Maintainability
   let baseMaintainability = customMetrics?.maintainabilityIndex ?? 85;
-  const complexityPenalty = calculateCategoryScore(issues, ['COMPLEXITY']);
+  const complexityPenalty = calculateCategoryScore(issues, ['COMPLEXITY'], size);
   const maintainabilityScore = Math.round((baseMaintainability * 0.6) + (complexityPenalty * 0.4));
 
   // Documentation
   let docBase = customMetrics?.hasReadme ? 85 : 50;
-  const docPenalty = calculateCategoryScore(issues, ['DOCUMENTATION']);
+  const docPenalty = calculateCategoryScore(issues, ['DOCUMENTATION'], size);
   const docScore = Math.min(100, Math.round((docBase * 0.5) + (docPenalty * 0.5)));
 
   // Testing

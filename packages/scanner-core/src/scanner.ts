@@ -50,9 +50,9 @@ function commonFolder(files: ProjectFileEntry[]): string {
 }
 
 /** Findings in test files don't count, except skipped tests and real keys, which are a problem anywhere */
-function isOnlyInTests(issue: ScanIssue, root: string): boolean {
+function isOnlyInTests(issue: ScanIssue, isTest: (path: string) => boolean): boolean {
   if (issue.category === 'TESTS' || (issue.ruleId === 'SEC-SECRET-001' && issue.severity === 'CRITICAL')) return false;
-  return isTestPath(issue.location.filePath.slice(root.length));
+  return isTest(issue.location.filePath);
 }
 
 export interface ScanOptions {
@@ -70,6 +70,8 @@ export class ProjectScanner {
     const files = originalFiles.filter((f) => f.content.length <= MAX_ANALYZED_FILE_LENGTH).map(truncateLongLines);
     const skippedCount = originalFiles.length - files.length;
     const scanId = options.scanId || `scan-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
+    const root = commonFolder(originalFiles);
+    const isTest = (path: string) => isTestPath(path.slice(root.length));
     const allIssues: ScanIssue[] = [];
     // Not push(...issues): spreading a very long list overflows the call stack
     const addIssues = (issues: ScanIssue[]) => {
@@ -97,7 +99,7 @@ export class ProjectScanner {
 
     // 3. Complexity & Maintainability
     await breathe();
-    const complexityResult = analyzeComplexity(files);
+    const complexityResult = analyzeComplexity(files, isTest);
     addIssues(complexityResult.issues);
 
     // 4. Dependency & CVE Analysis
@@ -146,7 +148,8 @@ export class ProjectScanner {
       files,
       complexityResult.cyclomaticComplexity,
       complexityResult.cognitiveComplexity,
-      complexityResult.maintainabilityIndex
+      complexityResult.maintainabilityIndex,
+      isTest
     );
 
     statsResult.metrics.duplicateLinesCount = qualityResult.duplicateLinesCount;
@@ -156,9 +159,8 @@ export class ProjectScanner {
     // 13. Scoring & AI Remediation Enrichment
     await breathe();
 
-    const root = commonFolder(originalFiles);
     for (const issue of allIssues) {
-      issue.status = options.previousStatus?.(issue) ?? (isOnlyInTests(issue, root) ? 'IN_TESTS' : 'OPEN');
+      issue.status = options.previousStatus?.(issue) ?? (isOnlyInTests(issue, isTest) ? 'IN_TESTS' : 'OPEN');
     }
 
     // Scores count every finding; only the list that is kept gets shortened
@@ -166,6 +168,7 @@ export class ProjectScanner {
       hasReadme: docResult.hasReadme,
       hasTests: testResult.hasTests,
       maintainabilityIndex: complexityResult.maintainabilityIndex,
+      codeLines: statsResult.scoredLines,
     });
     const keptIssues = allIssues.length > MAX_FINDINGS ? [...allIssues].sort(byImportance).slice(0, MAX_FINDINGS) : allIssues;
 
