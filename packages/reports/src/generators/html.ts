@@ -1,4 +1,5 @@
 import { ScanResult } from '@ai-scanner/shared';
+import { escapeHtml } from './escape';
 
 export function generateInteractiveHtmlReport(scan: ScanResult, projectName: string = 'System Audit'): string {
   const criticalCount = scan.issues.filter((i) => i.severity === 'CRITICAL').length;
@@ -6,14 +7,12 @@ export function generateInteractiveHtmlReport(scan: ScanResult, projectName: str
   const mediumCount = scan.issues.filter((i) => i.severity === 'MEDIUM').length;
   const lowCount = scan.issues.filter((i) => i.severity === 'LOW').length;
 
-  const serializedData = JSON.stringify(scan).replace(/</g, '\\u003c');
-
   return `<!DOCTYPE html>
 <html lang="en" class="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Security & Quality Audit Report - ${projectName}</title>
+  <title>Security & Quality Audit Report - ${escapeHtml(projectName)}</title>
   <style>
     :root {
       --bg: #090d16;
@@ -68,10 +67,10 @@ export function generateInteractiveHtmlReport(scan: ScanResult, projectName: str
   <div class="container">
     <div class="header">
       <div>
-        <h1 class="title">${projectName}</h1>
+        <h1 class="title">${escapeHtml(projectName)}</h1>
         <div class="subtitle">Scan Date: ${new Date(scan.scanDate).toUTCString()} | Duration: ${scan.durationMs}ms | Engine: System Audit v1.0</div>
       </div>
-      <div class="grade-badge">${scan.scores.grade}</div>
+      <div class="grade-badge">${escapeHtml(scan.scores.grade)}</div>
     </div>
 
     <div class="grid">
@@ -120,18 +119,18 @@ export function generateInteractiveHtmlReport(scan: ScanResult, projectName: str
 
     <div id="issuesList">
       ${scan.issues.map((iss) => `
-        <div class="issue-item" data-severity="${iss.severity}" data-title="${iss.title.toLowerCase()}" data-file="${iss.location.filePath.toLowerCase()}">
+        <div class="issue-item" data-severity="${escapeHtml(iss.severity)}" data-title="${escapeHtml(iss.title.toLowerCase())}" data-file="${escapeHtml(iss.location.filePath.toLowerCase())}">
           <div class="issue-header">
-            <span class="issue-title">${iss.title}</span>
-            <span class="badge badge-${iss.severity.toLowerCase()}">${iss.severity}</span>
+            <span class="issue-title">${escapeHtml(iss.title)}</span>
+            <span class="badge badge-${escapeHtml(iss.severity.toLowerCase())}">${escapeHtml(iss.severity)}</span>
           </div>
-          <div class="issue-loc">${iss.location.filePath}:${iss.location.startLine} ${iss.cwe ? `(${iss.cwe})` : ''}</div>
-          <div class="issue-desc">${iss.description}</div>
+          <div class="issue-loc">${escapeHtml(iss.location.filePath)}:${escapeHtml(iss.location.startLine)} ${iss.cwe ? `(${escapeHtml(iss.cwe)})` : ''}</div>
+          <div class="issue-desc">${escapeHtml(iss.description)}</div>
           ${iss.remediation ? `
             <div class="remediation-box">
               <strong>AI Remediation & Fix Recommendation:</strong>
-              <div>${iss.remediation.recommendedFix}</div>
-              ${iss.remediation.diffPatch ? `<pre><code>${iss.remediation.diffPatch}</code></pre>` : ''}
+              <div>${escapeHtml(iss.remediation.recommendedFix)}</div>
+              ${iss.remediation.diffPatch ? `<pre><code>${escapeHtml(iss.remediation.diffPatch)}</code></pre>` : ''}
             </div>
           ` : ''}
         </div>

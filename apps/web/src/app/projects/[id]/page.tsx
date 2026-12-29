@@ -111,7 +111,9 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
               </thead>
               <tbody className="divide-y divide-border">
                 {project.scans.map((scan: any) => {
-                  const gradeBadge = getGradeBadge(scan.grade || 'A');
+                  // Unfinished scans still carry the database default scores of 100
+                  const isCompleted = scan.status === 'COMPLETED';
+                  const gradeBadge = getGradeBadge(isCompleted ? scan.grade : null);
 
                   return (
                     <tr key={scan.id} className="hover:bg-surface-hover/80 transition-colors">
@@ -121,16 +123,16 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
 
                       <td className="py-4 px-5">
                         <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${gradeBadge}`}>
-                          GRADE {scan.grade}
+                          {isCompleted ? `GRADE ${scan.grade}` : scan.status}
                         </span>
                       </td>
 
                       <td className="py-4 px-5 font-bold text-foreground">
-                        {scan.overallScore} / 100
+                        {isCompleted ? `${scan.overallScore} / 100` : '—'}
                       </td>
 
                       <td className="py-4 px-5 font-mono text-muted-foreground">
-                        {scan.issues.length} detected
+                        {scan._count.issues} detected
                       </td>
 
                       <td className="py-4 px-5 font-mono text-muted-foreground text-[11px]">

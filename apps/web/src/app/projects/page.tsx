@@ -89,7 +89,7 @@ export default function ProjectsPage() {
         {/* Repos Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 pt-2">
           {filtered.map((p) => {
-            const gradeBadge = getGradeBadge(p.latestGrade || 'A');
+            const gradeBadge = getGradeBadge(p.latestGrade);
 
             return (
               <div
@@ -102,7 +102,7 @@ export default function ProjectsPage() {
                       {p.sourceType}
                     </span>
                     <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold font-mono border ${gradeBadge}`}>
-                      GRADE {p.latestGrade || 'A'}
+                      {p.latestGrade ? `GRADE ${p.latestGrade}` : 'NOT SCANNED'}
                     </span>
                   </div>
 
@@ -119,7 +119,7 @@ export default function ProjectsPage() {
                 <div className="pt-4 border-t border-border flex items-center justify-between text-[11px] text-muted-foreground font-mono">
                   <span className="flex items-center gap-1.5">
                     <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
-                    <span>{p.lastScanDate ? new Date(p.lastScanDate).toLocaleDateString() : 'Just now'}</span>
+                    <span>{p.lastScanDate ? new Date(p.lastScanDate).toLocaleDateString() : 'Never scanned'}</span>
                   </span>
 
                   <div className="flex items-center gap-2">

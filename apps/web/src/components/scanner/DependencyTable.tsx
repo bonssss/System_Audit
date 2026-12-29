@@ -30,7 +30,7 @@ export function DependencyTable({ dependencies }: DependencyTableProps) {
             <span>Software Bill of Materials (SBOM) & Dependencies</span>
           </h3>
           <p className="text-xs text-muted-foreground mt-0.5">
-            {dependencies.length} packages scanned • {totalVulns} known CVE vulnerabilities detected
+            {dependencies.length} packages scanned • {totalVulns} matches in the built-in advisory list, which covers only a few packages
           </p>
         </div>
 
@@ -53,7 +53,7 @@ export function DependencyTable({ dependencies }: DependencyTableProps) {
             <tr>
               <th className="py-3 px-5 font-semibold">Package Name</th>
               <th className="py-3 px-5 font-semibold">Ecosystem</th>
-              <th className="py-3 px-5 font-semibold">Installed Version</th>
+              <th className="py-3 px-5 font-semibold">Version</th>
               <th className="py-3 px-5 font-semibold">License</th>
               <th className="py-3 px-5 font-semibold">Security Advisories / CVE</th>
             </tr>
@@ -87,9 +87,9 @@ export function DependencyTable({ dependencies }: DependencyTableProps) {
 
                     <td className="py-3.5 px-5">
                       <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
-                        dep.license === 'GPL-3.0' ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30' : 'bg-muted text-muted-foreground border border-border'
+                        dep.license?.includes('GPL') ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30' : 'bg-muted text-muted-foreground border border-border'
                       }`}>
-                        {dep.license || 'MIT'}
+                        {dep.license || 'Unknown'}
                       </span>
                     </td>
 
@@ -111,9 +111,9 @@ export function DependencyTable({ dependencies }: DependencyTableProps) {
                           })}
                         </div>
                       ) : (
-                        <span className="text-emerald-600 dark:text-emerald-400 flex items-center gap-1 text-[11px] font-medium">
+                        <span className="text-muted-foreground flex items-center gap-1 text-[11px] font-medium">
                           <CheckCircle className="w-3.5 h-3.5" />
-                          <span>No Known Vulnerabilities</span>
+                          <span>No match</span>
                         </span>
                       )}
                     </td>

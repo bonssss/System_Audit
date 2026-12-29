@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getCurrentUser } from '@/lib/auth';
+import { determineGrade } from '@ai-scanner/shared';
 
 export async function GET() {
   try {
@@ -13,7 +14,7 @@ export async function GET() {
 
     const totalProjects = await db.project.count({ where: projectFilter });
     const totalScans = await db.scan.count({
-      where: { project: projectFilter },
+      where: { status: 'COMPLETED', project: projectFilter },
     });
     const totalIssues = await db.issue.count({
       where: { scan: { project: projectFilter } },
@@ -81,12 +82,7 @@ export async function GET() {
       );
 
       const overall = Math.round(sum.overall / count);
-      let grade = 'F';
-      if (overall >= 90) grade = 'A+';
-      else if (overall >= 80) grade = 'A';
-      else if (overall >= 70) grade = 'B';
-      else if (overall >= 60) grade = 'C';
-      else if (overall >= 50) grade = 'D';
+      const grade = determineGrade(overall);
 
       avgScores = {
         overall,

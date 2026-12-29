@@ -216,7 +216,7 @@ export default function DashboardPage() {
                   </tr>
                 ) : (
                   projects.map((p) => {
-                    const gradeBadge = getGradeBadge(p.latestGrade || 'A');
+                    const gradeBadge = getGradeBadge(p.latestGrade);
 
                     return (
                       <tr key={p.id} className="hover:bg-surface-hover/80 transition-colors">
@@ -235,7 +235,7 @@ export default function DashboardPage() {
 
                         <td className="py-3.5 px-5">
                           <span className={`px-2.5 py-0.5 rounded text-xs font-bold font-mono border ${gradeBadge}`}>
-                            Grade {p.latestGrade || 'A'} ({p.latestScore || 100})
+                            {p.latestGrade ? `Grade ${p.latestGrade} (${p.latestScore})` : 'Not scanned'}
                           </span>
                         </td>
 
@@ -244,16 +244,22 @@ export default function DashboardPage() {
                             <span className="text-rose-600 dark:text-rose-400 font-semibold bg-rose-500/10 px-2 py-0.5 rounded border border-rose-500/30">
                               {p.criticalIssuesCount} Critical
                             </span>
+                          ) : p.highIssuesCount > 0 ? (
+                            <span className="text-amber-600 dark:text-amber-400 font-semibold bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/30">
+                              {p.highIssuesCount} High
+                            </span>
+                          ) : !p.latestGrade ? (
+                            <span className="text-muted-foreground">—</span>
                           ) : (
                             <span className="text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-medium">
                               <CheckCircle2 className="w-3.5 h-3.5" />
-                              <span>Clean</span>
+                              <span>No critical or high</span>
                             </span>
                           )}
                         </td>
 
                         <td className="py-3.5 px-5 text-muted-foreground font-mono text-[11px]">
-                          {p.lastScanDate ? new Date(p.lastScanDate).toLocaleDateString() : 'Just now'}
+                          {p.lastScanDate ? new Date(p.lastScanDate).toLocaleDateString() : 'Never scanned'}
                         </td>
 
                         <td className="py-3.5 px-5 text-right">

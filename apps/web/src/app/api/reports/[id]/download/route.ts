@@ -25,21 +25,23 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       },
     });
 
-    let content = report?.content;
+    // Always regenerate HTML, PDF and CSV: copies stored by older versions are not escaped
+    let content = format === 'JSON' ? report?.content : null;
     let projectName = report?.scan?.project?.name || 'Project';
 
     // If report record not found, load scan and generate content dynamically
     if (!content) {
       const scan = await db.scan.findFirst({
         where: {
-          OR: [{ id }, { projectId: id }],
+          OR: [{ id: report?.scanId ?? id }, { projectId: id }],
         },
+        orderBy: { createdAt: 'desc' },
         include: {
           project: true,
           statistics: true,
           languages: true,
           dependencies: true,
-          issues: true,
+          issues: { orderBy: { createdAt: 'asc' } },
         },
       });
 

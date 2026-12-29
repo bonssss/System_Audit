@@ -16,6 +16,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         scans: {
           orderBy: { createdAt: 'desc' },
           include: {
+            _count: { select: { issues: true } },
             statistics: true,
             languages: true,
             issues: {

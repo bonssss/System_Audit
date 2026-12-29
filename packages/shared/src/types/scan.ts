@@ -38,7 +38,7 @@ export interface AIRemediation {
   recommendedFix: string;
   diffPatch?: string;
   estimatedEffort: string; // e.g. "15 minutes", "1 hour"
-  confidence: number; // 0 to 100
+  confidence?: number; // 0 to 100, only when reported by an AI model
   references?: string[];
 }
 
@@ -90,8 +90,6 @@ export interface DependencyItem {
   id: string;
   name: string;
   currentVersion: string;
-  latestVersion?: string;
-  isOutdated: boolean;
   license?: string;
   isDirect: boolean;
   ecosystem: 'npm' | 'maven' | 'pip' | 'gomod' | 'cargo' | 'composer' | 'nuget' | 'gem';
@@ -121,8 +119,11 @@ export interface ArchitectureEdge {
 }
 
 export interface ArchitectureAnalysis {
+  /** nodes and edges may be cut short for display; the totals are not */
   nodes: ArchitectureNode[];
   edges: ArchitectureEdge[];
+  totalNodes?: number;
+  totalEdges?: number;
   circularDependencies: string[][];
   layerViolations: {
     from: string;
@@ -185,11 +186,6 @@ export interface ScanResult {
   databaseModels: DatabaseModel[];
   dockerIssuesCount: number;
   k8sIssuesCount: number;
-  gitStats?: {
-    totalCommits?: number;
-    activeContributors?: number;
-    largeCommitsCount?: number;
-  };
 }
 
 export interface ScanProgress {

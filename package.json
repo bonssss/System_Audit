@@ -18,6 +18,15 @@
   "devDependencies": {
     "typescript": "^5.7.2"
   },
+  "overrides": {
+    "@prisma/config": {
+      "effect": "^3.22.6",
+      "deepmerge-ts": "^8.0.3"
+    },
+    "next": {
+      "postcss": "^8.5.26"
+    }
+  },
   "engines": {
     "node": ">=20.12.0"
   }

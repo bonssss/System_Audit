@@ -39,7 +39,6 @@ export function AIRemediationDrawer({ issue, onClose }: AIRemediationDrawerProps
     diffPatch: issue.location?.snippet 
       ? `--- a/${issue.location.filePath}\n+++ b/${issue.location.filePath}\n@@ -${issue.location.startLine},1 +${issue.location.startLine},2 @@\n-  ${issue.location.snippet}\n+  // ✅ Remediated via System Audit\n+  // ${issue.location.snippet.trim()}`
       : `// Unified diff patch for ${issue.title}\n// Aligned with ${issue.cwe || issue.ruleId}`,
-    confidence: 99,
     estimatedEffort: '15 minutes',
     references: issue.cwe ? [`https://cwe.mitre.org/data/definitions/${issue.cwe.replace(/[^0-9]/g, '')}.html`] : ['https://owasp.org/www-project-top-ten/'],
   };
@@ -70,11 +69,6 @@ export function AIRemediationDrawer({ issue, onClose }: AIRemediationDrawerProps
                 <span className="text-xs text-muted-foreground font-mono">
                   {issue.cwe || issue.ruleId}
                 </span>
-                {rem.confidence && (
-                  <span className="text-[10px] font-mono bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 px-2 py-0.5 rounded-full border border-emerald-500/20 font-bold">
-                    {rem.confidence}% AI CONFIDENCE
-                  </span>
-                )}
               </div>
               <h2 className="text-lg font-bold text-foreground leading-snug">{issue.title}</h2>
               <div className="text-xs text-muted-foreground font-mono mt-1 flex items-center gap-1.5">

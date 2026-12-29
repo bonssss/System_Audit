@@ -9,7 +9,7 @@ interface ArchitectureGraphProps {
 }
 
 export function ArchitectureGraph({ architecture }: ArchitectureGraphProps) {
-  const { nodes, edges, circularDependencies, layerViolations, packageCouplingScore, cohesionScore } = architecture;
+  const { nodes, edges, circularDependencies, layerViolations, packageCouplingScore, cohesionScore, totalNodes, totalEdges } = architecture;
 
   return (
     <div className="space-y-6">
@@ -17,12 +17,12 @@ export function ArchitectureGraph({ architecture }: ArchitectureGraphProps) {
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div className="clean-card p-5">
           <div className="text-xs text-muted-foreground font-semibold uppercase">Total Modules / Nodes</div>
-          <div className="text-2xl font-bold text-foreground mt-1">{nodes.length}</div>
+          <div className="text-2xl font-bold text-foreground mt-1">{totalNodes ?? nodes.length}</div>
         </div>
 
         <div className="clean-card p-5">
           <div className="text-xs text-muted-foreground font-semibold uppercase">Import Dependencies</div>
-          <div className="text-2xl font-bold text-foreground mt-1">{edges.length}</div>
+          <div className="text-2xl font-bold text-foreground mt-1">{totalEdges ?? edges.length}</div>
         </div>
 
         <div className="clean-card p-5">
@@ -43,7 +43,7 @@ export function ArchitectureGraph({ architecture }: ArchitectureGraphProps) {
         <div className="bg-rose-500/10 border border-rose-500/30 rounded-2xl p-5">
           <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400 font-bold text-sm mb-3">
             <AlertOctagon className="w-5 h-5" />
-            <span>Critical Circular Dependencies Detected</span>
+            <span>Circular Dependencies Detected</span>
           </div>
           <div className="space-y-2">
             {circularDependencies.map((cycle, idx) => (
@@ -72,7 +72,6 @@ export function ArchitectureGraph({ architecture }: ArchitectureGraphProps) {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {nodes.map((node) => {
             const outEdges = edges.filter((e) => e.source === node.id);
-            const inEdges = edges.filter((e) => e.target === node.id);
             const hasCycle = edges.some((e) => e.source === node.id && e.isCircular);
 
             return (
@@ -94,8 +93,8 @@ export function ArchitectureGraph({ architecture }: ArchitectureGraphProps) {
                 </div>
 
                 <div className="text-[11px] text-muted-foreground space-y-1">
-                  <div>Imports: <span className="text-foreground font-semibold">{outEdges.length} modules</span></div>
-                  <div>Imported by: <span className="text-foreground font-semibold">{inEdges.length} modules</span></div>
+                  <div>Imports: <span className="text-foreground font-semibold">{node.outDegree} modules</span></div>
+                  <div>Imported by: <span className="text-foreground font-semibold">{node.inDegree} modules</span></div>
                 </div>
 
                 {outEdges.length > 0 && (

@@ -6,6 +6,19 @@ export interface DatabaseAnalysisResult {
   issues: ScanIssue[];
 }
 
+/** Counts column definitions, assuming the usual one-per-line layout up to the closing parenthesis */
+function countSqlColumns(lines: string[], createTableIndex: number): number {
+  let count = 0;
+  for (let i = createTableIndex + 1; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (line.startsWith(')')) break;
+    if (/^["`[]?\w+["`\]]?\s+\w+/.test(line) && !/^(?:PRIMARY|FOREIGN|UNIQUE|CONSTRAINT|CHECK|KEY|INDEX|EXCLUDE)\b/i.test(line)) {
+      count++;
+    }
+  }
+  return count;
+}
+
 export function analyzeDatabase(files: ProjectFileEntry[]): DatabaseAnalysisResult {
   const models: DatabaseModel[] = [];
   const issues: ScanIssue[] = [];
@@ -82,7 +95,7 @@ export function analyzeDatabase(files: ProjectFileEntry[]): DatabaseAnalysisResu
           models.push({
             name: match[1].replace(/[`"]/g, ''),
             filePath: file.path,
-            fieldsCount: 5,
+            fieldsCount: countSqlColumns(lines, i),
             indexes: [],
             missingIndexes: [],
             relationships: [],

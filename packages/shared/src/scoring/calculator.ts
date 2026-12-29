@@ -28,12 +28,15 @@ const SEVERITY_PENALTIES: Record<Severity, number> = {
   INFO: 0.5,
 };
 
+// Averaging would let good scores elsewhere hide a critical finding, so one caps the grade at C
+const MAX_SCORE_WITH_CRITICAL = 69;
+
 export function calculateCategoryScore(
   issues: ScanIssue[],
-  category: IssueCategory,
+  categories: IssueCategory[],
   baselineScore: number = 100
 ): number {
-  const categoryIssues = issues.filter((i) => i.category === category && i.status !== 'FALSE_POSITIVE' && i.status !== 'MUTED');
+  const categoryIssues = issues.filter((i) => categories.includes(i.category) && i.status !== 'FALSE_POSITIVE' && i.status !== 'MUTED');
   let penalty = 0;
   for (const issue of categoryIssues) {
     penalty += SEVERITY_PENALTIES[issue.severity] || 1;
@@ -59,30 +62,34 @@ export function calculateProjectScores(
   },
   weights: ScoreWeights = DEFAULT_WEIGHTS
 ): Scores {
-  const securityScore = calculateCategoryScore(issues, 'SECURITY');
-  const qualityScore = calculateCategoryScore(issues, 'CODE_QUALITY');
-  const perfScore = calculateCategoryScore(issues, 'PERFORMANCE');
-  const archScore = calculateCategoryScore(issues, 'ARCHITECTURE');
+  const securityScore = calculateCategoryScore(issues, ['SECURITY', 'DEPENDENCY', 'API', 'DOCKER', 'KUBERNETES']);
+  const qualityScore = calculateCategoryScore(issues, ['CODE_QUALITY', 'GIT']);
+  const perfScore = calculateCategoryScore(issues, ['PERFORMANCE', 'DATABASE']);
+  const archScore = calculateCategoryScore(issues, ['ARCHITECTURE']);
   
   // Maintainability
-  let baseMaintainability = customMetrics?.maintainabilityIndex || 85;
-  const complexityPenalty = calculateCategoryScore(issues, 'COMPLEXITY');
+  let baseMaintainability = customMetrics?.maintainabilityIndex ?? 85;
+  const complexityPenalty = calculateCategoryScore(issues, ['COMPLEXITY']);
   const maintainabilityScore = Math.round((baseMaintainability * 0.6) + (complexityPenalty * 0.4));
 
   // Documentation
   let docBase = customMetrics?.hasReadme ? 85 : 50;
-  const docPenalty = calculateCategoryScore(issues, 'DOCUMENTATION');
+  const docPenalty = calculateCategoryScore(issues, ['DOCUMENTATION']);
   const docScore = Math.min(100, Math.round((docBase * 0.5) + (docPenalty * 0.5)));
 
   // Testing
   let testBase = customMetrics?.hasTests ? 85 : 40;
-  const testPenalty = calculateCategoryScore(issues, 'TESTS');
+  const testPenalty = calculateCategoryScore(issues, ['TESTS']);
   const testScore = Math.min(100, Math.round((testBase * 0.5) + (testPenalty * 0.5)));
+
+  const hasOpenCritical = issues.some(
+    (i) => i.severity === 'CRITICAL' && (i.status === 'OPEN' || i.status === 'CONFIRMED')
+  );
 
   const overall = Math.max(
     0,
     Math.min(
-      100,
+      hasOpenCritical ? MAX_SCORE_WITH_CRITICAL : 100,
       Math.round(
         securityScore * weights.securityWeight +
         qualityScore * weights.qualityWeight +

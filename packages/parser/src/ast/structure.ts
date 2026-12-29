@@ -48,7 +48,8 @@ export function parseFileStructure(content: string, filename: string): FileStruc
 
     // TypeScript / JS / Java / C# classes
     let match;
-    while ((match = classPattern.exec(line)) !== null) {
+    // Python has its own pattern below; matching here too would count each class twice
+    while (ext !== '.py' && (match = classPattern.exec(line)) !== null) {
       symbols.push({ name: match[1], kind: 'class', line: lineNum });
     }
     while ((match = interfacePattern.exec(line)) !== null) {
