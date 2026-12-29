@@ -8,9 +8,40 @@ interface VulnRule {
   cwe: string;
   owaspCategory: string;
   description: string;
-  pattern: RegExp;
+  /** Either a pattern or a function decides whether a line matches */
+  pattern?: RegExp;
+  matches?: (line: string) => boolean;
   applicableExtensions: string[];
 }
+
+const SQL_STATEMENT =
+  /\b(?:SELECT\s|select\s|(?:INSERT\s+INTO|insert\s+into|UPDATE\s+\S+\s+SET|update\s+\S+\s+set|DELETE\s+FROM|delete\s+from|(?:DROP|ALTER)\s+(?:TABLE|DATABASE|INDEX|VIEW)|(?:drop|alter)\s+(?:table|database|index|view))\b)/;
+const INTERPOLATION = /\+\s*[a-zA-Z_$]|\$\{[a-zA-Z_$]|\.format\(|%\s*\(?[a-zA-Z_$]/;
+// These tags bind values as parameters instead of inserting them into the text
+const PARAMETERIZED_TAG = /(?:\$queryRaw|\$executeRaw|\bsql)(?:<[^`]*>)?`/;
+
+/**
+ * Needs a whole SQL phrase in one case, so UI text such as `Delete ${name}?` does not match.
+ * Separate searches rather than one regex, which would backtrack badly on long lines.
+ */
+function buildsSqlFromVariables(line: string): boolean {
+  const start = line.search(SQL_STATEMENT);
+  if (start === -1 || PARAMETERIZED_TAG.test(line)) return false;
+  const sql = line.slice(start);
+  if (sql.startsWith('SELECT') && !/\bFROM\b/.test(sql)) return false;
+  if (sql.startsWith('select') && !/\bfrom\b/.test(sql)) return false;
+  return INTERPOLATION.test(sql);
+}
+
+// Rules list '.js' and '.ts'; these variants contain the same code
+const EXTENSION_ALIASES: Record<string, string> = {
+  '.jsx': '.js',
+  '.mjs': '.js',
+  '.cjs': '.js',
+  '.tsx': '.ts',
+  '.mts': '.ts',
+  '.cts': '.ts',
+};
 
 const VULN_RULES: VulnRule[] = [
   // --- SQL INJECTION ---
@@ -22,7 +53,7 @@ const VULN_RULES: VulnRule[] = [
     cwe: 'CWE-89',
     owaspCategory: 'A03:2021-Injection',
     description: 'Dynamic SQL query constructed using string concatenation or template literal with unescaped variables.',
-    pattern: /(?:SELECT|INSERT|UPDATE|DELETE|DROP|ALTER)\s+.*(?:\+\s*[a-zA-Z_$]|\$\{[a-zA-Z_$]|\.format\(|%\s*\([a-zA-Z_$])/i,
+    matches: buildsSqlFromVariables,
     applicableExtensions: ['.ts', '.js', '.py', '.java', '.php', '.cs', '.go', '.rb'],
   },
   {
@@ -195,12 +226,11 @@ export function detectVulnerabilities(content: string, filePath: string): ScanIs
     const lineNum = i + 1;
 
     for (const rule of VULN_RULES) {
-      if (!rule.applicableExtensions.includes(ext)) {
+      if (!rule.applicableExtensions.includes(ext) && !rule.applicableExtensions.includes(EXTENSION_ALIASES[ext])) {
         continue;
       }
 
-      rule.pattern.lastIndex = 0;
-      if (rule.pattern.test(line)) {
+      if (rule.matches ? rule.matches(line) : rule.pattern?.test(line)) {
         issues.push({
           id: `sec-${rule.id}-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
           ruleId: rule.ruleId,

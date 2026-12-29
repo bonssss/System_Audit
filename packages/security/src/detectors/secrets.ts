@@ -5,6 +5,8 @@ export interface SecretPattern {
   pattern: RegExp;
   minEntropy?: number;
   severity: 'CRITICAL' | 'HIGH';
+  /** The match only marks where a secret is, so there is nothing to mask */
+  isMarker?: boolean;
 }
 
 const SECRET_PATTERNS: SecretPattern[] = [
@@ -37,6 +39,7 @@ const SECRET_PATTERNS: SecretPattern[] = [
     name: 'Private Cryptographic Key',
     pattern: /-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----/g,
     severity: 'CRITICAL',
+    isMarker: true,
   },
   {
     name: 'Database Connection String with Credentials',
@@ -55,6 +58,27 @@ const SECRET_PATTERNS: SecretPattern[] = [
     severity: 'HIGH',
   },
 ];
+
+// Values in .env files are usually unquoted, which the general pattern above requires
+const ENV_FILE_PATTERN: SecretPattern = {
+  name: 'Secret in Environment File',
+  pattern:
+    /^\s*(?:export\s+)?(?!NEXT_PUBLIC_|VITE_|REACT_APP_)\w*(?:PASSWORD|PASSWD|SECRET|TOKEN|API_?KEY|PRIVATE_KEY|ACCESS_KEY|ENCRYPTION_KEY)\w*\s*=\s*['"]?(?!https?:)([^'"\s#]{8,})/gi,
+  minEntropy: 3,
+  severity: 'HIGH',
+};
+
+function isEnvFile(filePath: string): boolean {
+  const name = filePath.split(/[/\\]/).pop() || '';
+  return /^\.env(?:\.|$)|\.env$/i.test(name) && !/\.(?:example|sample|template|dist)$/i.test(name);
+}
+
+const PLACEHOLDER = /placeholder|example|your[_-]|change[_-]?me|<|\$|process\.env/i;
+
+function maskSecret(value: string): string {
+  if (value.length >= 20) return `${value.slice(0, 4)}...${value.slice(-3)}`;
+  return `${value.slice(0, 2)}******`;
+}
 
 export function calculateShannonEntropy(str: string): number {
   const map: Record<string, number> = {};
@@ -79,59 +103,49 @@ export function detectSecrets(content: string, filePath: string): ScanIssue[] {
 
   const lines = content.split(/\r?\n/);
 
+  const patterns = isEnvFile(filePath) ? [...SECRET_PATTERNS, ENV_FILE_PATTERN] : SECRET_PATTERNS;
+
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const lineNum = i + 1;
+    const found: { rule: SecretPattern; value: string }[] = [];
 
-    for (const rule of SECRET_PATTERNS) {
-      rule.pattern.lastIndex = 0;
-      let match;
-      while ((match = rule.pattern.exec(line)) !== null) {
-        const matchedValue = match[1] || match[0];
-        
-        // Skip placeholders like "YOUR_API_KEY", "CHANGEME", "password123"
-        const lower = matchedValue.toLowerCase();
-        if (
-          lower.includes('placeholder') ||
-          lower.includes('example') ||
-          lower.includes('your_') ||
-          lower.includes('<') ||
-          lower.includes('$') ||
-          lower.includes('process.env')
-        ) {
-          continue;
-        }
-
-        if (rule.minEntropy) {
-          const entropy = calculateShannonEntropy(matchedValue);
-          if (entropy < rule.minEntropy) {
-            continue;
-          }
-        }
-
-        const masked = matchedValue.length > 8 
-          ? `${matchedValue.substring(0, 4)}...${matchedValue.substring(matchedValue.length - 3)}`
-          : '********';
-
-        issues.push({
-          id: `sec-secret-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
-          ruleId: 'SEC-SECRET-001',
-          title: `Hardcoded Secret Detected: ${rule.name}`,
-          description: `A potentially sensitive hardcoded secret (${rule.name}) was detected: \`${masked}\``,
-          category: 'SECURITY',
-          severity: rule.severity,
-          cwe: 'CWE-798',
-          owaspCategory: 'A07:2021-Identification and Authentication Failures',
-          location: {
-            filePath,
-            startLine: lineNum,
-            endLine: lineNum,
-            snippet: line.trim(),
-          },
-          status: 'OPEN',
-          createdAt: new Date().toISOString(),
-        });
+    for (const rule of patterns) {
+      for (const match of line.matchAll(rule.pattern)) {
+        const value = match[1] || match[0];
+        if (PLACEHOLDER.test(value)) continue;
+        if (rule.minEntropy && calculateShannonEntropy(value) < rule.minEntropy) continue;
+        // Specific patterns come first; do not report the same value again as a generic one
+        if (found.some((f) => f.value.includes(value) || value.includes(f.value))) continue;
+        found.push({ rule, value });
       }
+    }
+
+    // Findings are stored and exported, so they must not contain the secrets themselves
+    let snippet = line.trim();
+    for (const { rule, value } of found) {
+      if (!rule.isMarker) snippet = snippet.split(value).join(maskSecret(value));
+    }
+
+    for (const { rule, value } of found) {
+      issues.push({
+        id: `sec-secret-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+        ruleId: 'SEC-SECRET-001',
+        title: `Hardcoded Secret Detected: ${rule.name}`,
+        description: `A potentially sensitive hardcoded secret (${rule.name}) was detected${rule.isMarker ? '' : `: \`${maskSecret(value)}\``}`,
+        category: 'SECURITY',
+        severity: rule.severity,
+        cwe: 'CWE-798',
+        owaspCategory: 'A07:2021-Identification and Authentication Failures',
+        location: {
+          filePath,
+          startLine: lineNum,
+          endLine: lineNum,
+          snippet,
+        },
+        status: 'OPEN',
+        createdAt: new Date().toISOString(),
+      });
     }
   }
 
