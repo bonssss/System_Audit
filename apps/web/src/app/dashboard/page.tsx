@@ -3,12 +3,17 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ChevronRight, Plus } from 'lucide-react';
+import { Breakdown } from '@/components/dashboard/Breakdown';
+import { Summary } from '@/components/dashboard/Summary';
+import { TrendCharts } from '@/components/dashboard/TrendCharts';
+import { SkyHeader } from '@/components/layout/SkyHeader';
 import { ErrorNote, Loading } from '@/components/layout/Status';
 import { RiskBars } from '@/components/scanner/RiskBars';
 import { GradeTile } from '@/components/scanner/GradeTile';
 import { NewScanDialog } from '@/components/scanner/NewScanDialog';
 import { api } from '@/lib/api';
-import { field, page, pageTitle, panel, primaryButton } from '@/lib/ui';
+import { DashboardStats } from '@/lib/dashboard-stats';
+import { field, page, panel, primaryButton, secondaryButton, sectionTitle, skyButton } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 
 interface Project {
@@ -49,12 +54,19 @@ function summary(p: Project): { text: string; className: string } {
 
 export default function DashboardPage() {
   const [projects, setProjects] = useState<Project[] | null>(null);
+  const [stats, setStats] = useState<DashboardStats | null>(null);
   const [error, setError] = useState('');
+  const [statsError, setStatsError] = useState('');
   const [query, setQuery] = useState('');
   const [isScanOpen, setIsScanOpen] = useState(false);
 
   useEffect(() => {
-    api<Project[]>('/api/projects').then(setProjects, (err) => setError(err.message));
+    // Shown together, so that the page doesn't jump when the charts arrive
+    const charts = api<DashboardStats>('/api/statistics').then(setStats, (err) => setStatsError(err.message));
+    api<Project[]>('/api/projects').then(
+      (list) => charts.then(() => setProjects(list)),
+      (err) => setError(err.message)
+    );
   }, []);
 
   if (error) {
@@ -64,40 +76,53 @@ export default function DashboardPage() {
       </div>
     );
   }
-  if (!projects) return <Loading label="Loading your projects..." />;
+  if (!projects) return <Loading label="Loading your dashboard..." />;
 
+  const hasCharts = stats !== null && stats.scans.length > 0;
   const shown = projects
     .filter((p) => p.name.toLowerCase().includes(query.trim().toLowerCase()))
     .sort((a, b) => b.criticalIssuesCount - a.criticalIssuesCount || b.highIssuesCount - a.highIssuesCount);
 
   return (
-    <div className={cn(page, 'space-y-8')}>
-      <div className="flex flex-wrap items-end justify-between gap-5">
-        <h1 className={pageTitle}>{headline(projects)}</h1>
-        {projects.length > 0 && (
-          <button type="button" onClick={() => setIsScanOpen(true)} className={primaryButton}>
-            <Plus aria-hidden className="w-4 h-4" />
-            New scan
-          </button>
-        )}
-      </div>
-
-      {projects.length === 0 ? (
-        <div className={cn(panel, 'p-8 sm:p-14 flex flex-col items-start gap-6')}>
-          <p className="max-w-prose text-lg text-muted-foreground">
-            Paste a public GitHub link or upload a .zip. You get a short list of what to fix, with the most serious problems first.
-          </p>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-            <button type="button" onClick={() => setIsScanOpen(true)} className={primaryButton}>
-              Scan a project
+    <div className={cn(page, 'space-y-12 sm:space-y-16')}>
+      <SkyHeader
+        title={headline(projects)}
+        actions={
+          projects.length > 0 && (
+            <button type="button" onClick={() => setIsScanOpen(true)} className={skyButton}>
+              <Plus aria-hidden className="w-4 h-4" />
+              New scan
             </button>
-            <Link href="/scanner" className="text-base font-semibold text-foreground underline underline-offset-4">
-              Or paste some code
-            </Link>
+          )
+        }
+      >
+        {hasCharts && <Summary stats={stats} projectCount={projects.length} />}
+        {projects.length === 0 && (
+          <div className="p-6 sm:p-10 rounded-3xl bg-background dark:bg-surface text-foreground flex flex-col items-start gap-6">
+            <p className="max-w-prose text-lg text-muted-foreground">
+              Paste a public GitHub link or upload a .zip. You get a short list of what to fix, with the most serious problems first. Your scores and
+              charts appear here after the first scan.
+            </p>
+            <div className="flex flex-wrap gap-3">
+              <button type="button" onClick={() => setIsScanOpen(true)} className={primaryButton}>
+                Scan a project
+              </button>
+              <Link href="/scanner" className={secondaryButton}>
+                Paste some code
+              </Link>
+            </div>
           </div>
-        </div>
-      ) : (
-        <div className="space-y-4">
+        )}
+      </SkyHeader>
+
+      {statsError && <ErrorNote>The charts couldn&apos;t be loaded. {statsError}</ErrorNote>}
+      {hasCharts && <TrendCharts scans={stats.scans} />}
+
+      {projects.length > 0 && (
+        <section aria-labelledby="projects" className="space-y-4">
+          <h2 id="projects" className={sectionTitle}>
+            Projects
+          </h2>
           {projects.length > 5 && (
             <input
               type="search"
@@ -151,8 +176,10 @@ export default function DashboardPage() {
               );
             })}
           </ul>
-        </div>
+        </section>
       )}
+
+      {hasCharts && <Breakdown stats={stats} />}
 
       <NewScanDialog isOpen={isScanOpen} onClose={() => setIsScanOpen(false)} />
     </div>

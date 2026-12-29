@@ -8,7 +8,7 @@ import { LandingExample } from '@/components/landing/LandingExample';
 import { LandingHero } from '@/components/landing/LandingHero';
 import { ProblemsCard, ScoreCard } from '@/components/landing/SampleCards';
 import { listChecks } from '@/lib/finding-text';
-import { primaryButton } from '@/lib/ui';
+import { largeButton, secondaryButton } from '@/lib/ui';
 
 const TROUBLE = [
   { icon: ShieldAlert, title: 'Security holes', text: 'Queries open to injection, secrets saved in the code and packages with known problems.' },
@@ -58,7 +58,7 @@ export default function LandingPage() {
 
   return (
     // The bright sky is the point of this page, so it looks the same in both themes
-    <div data-landing className="light bg-background text-foreground [color-scheme:light]">
+    <div data-landing className="light bg-background text-foreground [color-scheme:only_light]">
       <LandingNav />
       <LandingHero />
 
@@ -161,7 +161,7 @@ export default function LandingPage() {
           <CheckCards checks={shown} />
         </div>
         <p className="mt-10 text-center">
-          <Link href="/rules" className={`${primaryButton} text-base`}>
+          <Link href="/rules" className={secondaryButton}>
             See all {total}
           </Link>
         </p>
@@ -181,12 +181,12 @@ export default function LandingPage() {
         </Appear>
       </section>
 
-      <section className="relative m-3 min-h-[46rem] pt-36 pb-72 rounded-[2rem] sky overflow-hidden">
+      <section className="relative m-3 pt-36 pb-96 rounded-[2rem] sky overflow-hidden">
         <img
           src="/sky/clouds.webp"
           alt=""
           loading="lazy"
-          className="absolute left-1/2 -ml-[max(58%,650px)] top-[55%] w-[max(116%,1300px)] max-w-none animate-drift"
+          className="absolute bottom-0 -left-[7%] w-[114%] h-[21rem] max-w-none object-cover object-top animate-drift"
         />
         <Appear className="max-lg:hidden">
           <div aria-hidden className="appear-item absolute top-20 right-[4%]" style={at(4)}>
@@ -201,7 +201,7 @@ export default function LandingPage() {
             Paste a GitHub link and find out.
           </SectionHeading>
           <p className="mt-9 text-center">
-            <StartLink className="min-h-13 px-7 text-lg" />
+            <StartLink onSky className={largeButton} />
           </p>
         </div>
       </section>

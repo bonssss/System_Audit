@@ -88,10 +88,10 @@ export function FindingsList({ issues, onStatusChange, showFilters = true }: Fin
               aria-pressed={active}
               onClick={() => setSeverity(level)}
               className={cn(
-                'min-h-11 px-4 rounded-full border text-sm font-medium transition-colors',
+                'min-h-[2.75rem] px-4 rounded-xl border text-[0.9375rem] font-medium transition-colors',
                 active
-                  ? 'bg-primary text-primary-foreground border-primary'
-                  : 'bg-surface border-border hover:bg-surface-hover',
+                  ? 'bg-secondary text-foreground border-foreground'
+                  : 'bg-background border-border-strong hover:bg-surface-hover',
                 !active && level !== 'ALL' && getSeverityColor(level).text
               )}
             >
@@ -124,7 +124,7 @@ export function FindingsList({ issues, onStatusChange, showFilters = true }: Fin
         return (
           <section key={group.id} className="space-y-3">
             <div className="flex flex-wrap items-baseline gap-x-3">
-              <h3 className="font-display text-3xl text-foreground">{group.title}</h3>
+              <h3 className="font-display text-3xl leading-tight text-foreground">{group.title}</h3>
               <span className="text-sm text-muted-foreground">{group.hint}</span>
             </div>
             <div className={cn(panel, 'overflow-hidden divide-y divide-border')}>

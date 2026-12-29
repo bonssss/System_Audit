@@ -51,7 +51,7 @@ export function ScanProgressBar({ scanId, onComplete }: ScanProgressBarProps) {
         <strong>{progress.percent}%</strong>
       </div>
       <div className="h-2 rounded-full bg-secondary overflow-hidden">
-        <div className="h-full rounded-full bg-primary transition-all duration-300" style={{ width: `${progress.percent}%` }} />
+        <div className="h-full rounded-full bg-brand transition-all duration-300" style={{ width: `${progress.percent}%` }} />
       </div>
     </div>
   );

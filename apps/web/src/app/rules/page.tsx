@@ -2,8 +2,9 @@
 
 import React, { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
+import { SkyHeader } from '@/components/layout/SkyHeader';
 import { listChecks } from '@/lib/finding-text';
-import { field, page, pageTitle, panel } from '@/lib/ui';
+import { field, page, panel, sectionTitle } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 
 const AREAS = listChecks();
@@ -19,12 +20,10 @@ export default function ChecksPage() {
 
   return (
     <div className={cn(page, 'space-y-8')}>
-      <div>
-        <h1 className={pageTitle}>What the scanner looks for</h1>
-        <p className="mt-3 max-w-prose text-lg text-muted-foreground">
-          {TOTAL} kinds of problem. It matches known patterns, so it can miss some and sometimes flags code that is fine.
-        </p>
-      </div>
+      <SkyHeader
+        title="What the scanner looks for"
+        note={`${TOTAL} kinds of problem. It matches known patterns, so it can miss some and sometimes flags code that is fine.`}
+      />
       <input
         type="search"
         aria-label="Search checks"
@@ -36,7 +35,7 @@ export default function ChecksPage() {
       {shown.length === 0 && <p className="text-base text-muted-foreground">No checks match.</p>}
       {shown.map((area) => (
         <section key={area.title} className="space-y-3">
-          <h2 className="font-display text-3xl leading-tight text-foreground">{area.title}</h2>
+          <h2 className={sectionTitle}>{area.title}</h2>
           <div className={cn(panel, 'overflow-hidden divide-y divide-border')}>
             {area.checks.map((c) => (
               <details key={c.id} className="group">

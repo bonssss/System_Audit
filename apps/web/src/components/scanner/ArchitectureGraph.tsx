@@ -36,7 +36,7 @@ export function ArchitectureGraph({ architecture }: { architecture: Architecture
                   </span>
                 </div>
                 <div className="h-1.5 rounded-full bg-secondary overflow-hidden">
-                  <div className="h-full rounded-full bg-primary" style={{ width: `${(node.inDegree / highest) * 100}%` }} />
+                  <div className="h-full rounded-full bg-brand" style={{ width: `${(node.inDegree / highest) * 100}%` }} />
                 </div>
               </li>
             ))}

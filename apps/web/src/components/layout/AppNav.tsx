@@ -5,12 +5,13 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { LogOut } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
+import { iconButton, primaryButton } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { Brand } from './Brand';
 import { ThemeToggle } from './ThemeToggle';
 
 const LINKS = [
-  { label: 'Projects', href: '/dashboard', also: ['/projects', '/scans'] },
+  { label: 'Dashboard', href: '/dashboard', also: ['/projects', '/scans'] },
   { label: 'Quick check', href: '/scanner', also: [] },
   { label: 'Checks', href: '/rules', also: [] },
   { label: 'Settings', href: '/settings', also: [] },
@@ -23,7 +24,7 @@ export function AppNav() {
   if (['/', '/login', '/register'].includes(pathname)) return null;
 
   return (
-    <header className="sticky top-0 z-30 bg-background/90 backdrop-blur-md">
+    <header className="sticky top-0 z-30 bg-background">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center gap-x-6 gap-y-1">
         <Link href={user ? '/dashboard' : '/'} className="text-foreground">
           <Brand />
@@ -38,8 +39,8 @@ export function AppNav() {
                 href={href}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'min-h-11 px-3 sm:px-4 flex items-center rounded-full text-sm font-medium whitespace-nowrap transition-colors',
-                  active ? 'bg-primary text-primary-foreground font-semibold' : 'text-muted-foreground hover:text-foreground'
+                  'min-h-11 px-3 sm:px-4 flex items-center rounded-xl text-[0.9375rem] font-medium whitespace-nowrap transition-colors',
+                  active ? 'bg-secondary text-foreground font-semibold' : 'text-muted-foreground hover:text-foreground'
                 )}
               >
                 {label}
@@ -55,13 +56,13 @@ export function AppNav() {
               onClick={logout}
               aria-label="Sign out"
               title="Sign out"
-              className="w-11 h-11 flex items-center justify-center rounded-full text-muted-foreground hover:text-foreground hover:bg-surface-hover transition-colors"
+              className={iconButton}
             >
               <LogOut aria-hidden className="w-5 h-5" />
             </button>
           ) : (
             !isLoading && (
-              <Link href="/login" className="min-h-11 px-3 flex items-center text-sm font-semibold text-foreground hover:underline">
+              <Link href="/login" className={cn(primaryButton, 'ml-1')}>
                 Sign in
               </Link>
             )

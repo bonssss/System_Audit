@@ -48,9 +48,9 @@ html {
   --card-foreground: #131313;
   --popover: #f5f6f8;
   --popover-foreground: #131313;
-  --primary: #1d1d1d;
+  --primary: #0050f0;
   --primary-foreground: #ffffff;
-  --primary-hover: #0050f0;
+  --primary-hover: #003dba;
   --secondary: #e9edf2;
   --secondary-foreground: #131313;
   --muted: #e9edf2;
@@ -60,10 +60,13 @@ html {
   --destructive: #dc2626;
   --destructive-foreground: #ffffff;
   --border: #e1e6ed;
+  --border-strong: #c3ccd8;
   --border-subtle: #e9edf2;
   --input: #e1e6ed;
   --ring: #0050f0;
   --brand: #0050f0;
+  --chart-urgent: #e5342b;
+  --chart-other: #5b93ee;
   --bg: #ffffff;
   --text-primary: #131313;
   --text-secondary: #555c66;
@@ -79,9 +82,9 @@ html {
   --card-foreground: #f2f6fc;
   --popover: #12203a;
   --popover-foreground: #f2f6fc;
-  --primary: #ffffff;
-  --primary-foreground: #0a1424;
-  --primary-hover: #cfe0ff;
+  --primary: #2563eb;
+  --primary-foreground: #ffffff;
+  --primary-hover: #1d4fc4;
   --secondary: #1c2f50;
   --secondary-foreground: #f2f6fc;
   --muted: #1c2f50;
@@ -91,14 +94,31 @@ html {
   --destructive: #ef4444;
   --destructive-foreground: #ffffff;
   --border: #24385a;
+  --border-strong: #3d5680;
   --border-subtle: #1c2f50;
   --input: #24385a;
   --ring: #7db0ff;
   --brand: #7db0ff;
+  --chart-urgent: #e5483f;
+  --chart-other: #5b93ee;
   --bg: #0a1424;
   --text-primary: #f2f6fc;
   --text-secondary: #aab9d0;
   --text-muted: #aab9d0;
+}
+
+/* Tells the browser which theme its own parts are in: open dropdown lists, scrollbars and filled-in fields */
+.light {
+  color-scheme: light;
+}
+
+.dark {
+  color-scheme: dark;
+}
+
+option {
+  background-color: var(--background);
+  color: var(--foreground);
 }
 
 body {
@@ -175,8 +195,21 @@ code, pre, .font-mono {
   background: linear-gradient(#1a5aa8, #2f77c6 45%, #7ab8ea 78%, #c4e2f8);
 }
 
+/* For low panels, where the text reaches the part that would be pale */
+.sky-low {
+  background: linear-gradient(#1a5aa8, #2a6fbd);
+}
+
+.dark .sky-low {
+  background: linear-gradient(#0b1a35, #1b3560);
+}
+
+.dark .sky:not(.light *) {
+  background: linear-gradient(#050b18, #0d1f3f 50%, #23406f 82%, #3a5985);
+}
+
 .sky-photo {
-  background: linear-gradient(rgb(10 50 110 / 0.45), rgb(10 50 110 / 0.1)), #2f77c6 url('/sky/sky.webp') center / cover;
+  background: linear-gradient(rgb(8 42 98 / 0.78), rgb(8 42 98 / 0.62) 45%, rgb(10 50 110 / 0.1)), #2f77c6 url('/sky/sky.webp') center / cover;
 }
 
 .rain {
