@@ -21,7 +21,7 @@ const LINKS = [
 export function AppNav() {
   const pathname = usePathname();
   const { user, isLoading, logout } = useAuth();
-  if (['/', '/login', '/register'].includes(pathname)) return null;
+  if (['/', '/login', '/register', '/forgot-password', '/reset-password'].includes(pathname)) return null;
 
   return (
     <header className="sticky top-0 z-30 bg-background">

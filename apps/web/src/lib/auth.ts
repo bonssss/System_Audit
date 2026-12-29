@@ -99,6 +99,35 @@ function passwordVersion(passwordHash: string): string {
   return createHash('sha256').update(passwordHash).digest('hex').slice(0, 16);
 }
 
+const RESET_AUDIENCE = 'password-reset';
+export const RESET_LINK_MINUTES = 60;
+
+/**
+ * A code for the emailed reset link. It contains the password version, so it stops working
+ * once the password changes and can therefore be used only once.
+ * It has no userId, which keeps it from being accepted as a session.
+ */
+export function createResetToken(user: { id: string; passwordHash: string | null }): string {
+  return jwt.sign({ pv: passwordVersion(user.passwordHash ?? '') }, getJwtSecret(), {
+    subject: user.id,
+    audience: RESET_AUDIENCE,
+    expiresIn: RESET_LINK_MINUTES * 60,
+  });
+}
+
+/** The user a reset code belongs to, or null when it is wrong, expired or already used */
+export async function findUserByResetToken(token: string) {
+  const secret = getJwtSecret();
+  let payload: jwt.JwtPayload;
+  try {
+    payload = jwt.verify(token, secret, { algorithms: ['HS256'], audience: RESET_AUDIENCE }) as jwt.JwtPayload;
+  } catch {
+    return null;
+  }
+  const user = payload.sub ? await db.user.findUnique({ where: { id: payload.sub } }) : null;
+  return user && payload.pv === passwordVersion(user.passwordHash ?? '') ? user : null;
+}
+
 const SESSION_COOKIE = {
   name: AUTH_COOKIE_NAME,
   httpOnly: true,

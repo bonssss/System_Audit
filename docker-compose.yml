@@ -21,6 +21,9 @@ services:
     environment:
       DATABASE_URL: 'postgresql://postgres:${POSTGRES_PASSWORD:-postgrespassword}@postgres:5432/system_audit?schema=public'
       JWT_SECRET: '${JWT_SECRET:?Set JWT_SECRET in .env (generate with: openssl rand -hex 32)}'
+      RESEND_API_KEY: '${RESEND_API_KEY:-}'
+      EMAIL_FROM: '${EMAIL_FROM:-}'
+      APP_URL: '${APP_URL:-http://localhost:3000}'
     ports:
       - '3000:3000'
     depends_on:

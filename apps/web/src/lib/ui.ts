@@ -18,6 +18,7 @@ export const textLink = 'min-h-[2.75rem] inline-flex items-center text-base font
 
 export const field =
   'w-full min-w-0 min-h-[2.75rem] px-4 rounded-xl border border-border-strong bg-background text-base text-foreground placeholder:text-muted-foreground';
+export const fieldLabel = 'block mb-1.5 text-sm font-semibold text-foreground';
 export const panel = 'bg-surface border border-border rounded-3xl';
 export const page = 'w-full max-w-6xl mx-auto px-3 sm:px-6 pt-3 sm:pt-5 pb-24';
 export const pageTitle = 'font-display text-5xl sm:text-6xl leading-none text-foreground text-balance';

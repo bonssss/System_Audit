@@ -4,7 +4,9 @@ How to scan a project, read the results and act on them.
 
 ## Create an account
 
-Open the site and choose **Create account**. Passwords need at least 8 characters. There is no "forgot password" email yet, so keep yours in a password manager.
+Open the site and choose **Create account**. Passwords need at least 8 characters.
+
+If you forget your password, choose **Forgot your password?** on the sign-in page. You get an email with a link that works once, for an hour. Choosing a new password signs out your other devices.
 
 ## Scan a project
 
