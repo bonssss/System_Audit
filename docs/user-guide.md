@@ -14,7 +14,7 @@ Open the site and choose **Create account**. Passwords need at least 8 character
 
 Good to know:
 
-- The repository must be public, and its branch must be called `main`, `master`, `trunk` or `develop`.
+- The repository must be public. Its default branch is scanned, also when your link points to another one.
 - A `.zip` can be up to 50 MB, or 4 MB on the Vercel-hosted site. Use the GitHub link for larger projects.
 - Folders named `node_modules`, `dist`, `build` and `.next` are left out, and so are images and other binary files. So are folders whose name ends in `dist` or `build`.
 - Your code is read, never run. The source files are not kept, but the lines quoted by findings are.
@@ -83,6 +83,6 @@ In **Settings** you can switch between light and dark, change your password (thi
 
 **A finding is missing.** The rules cover common mistakes, not all of them. A clean scan is not proof that a project is secure.
 
-**"That repository could not be opened."** Check that it is public and that its branch has one of the names above. GitLab links currently fail, because GitLab refuses the download.
+**"That repository could not be opened."** Check the link, and that the repository is public. GitLab links often fail, because GitLab refuses most direct downloads. Upload a `.zip` instead.
 
 **"Too many attempts."** Wait for the time shown. You can run 30 scans an hour, and try to sign in 10 times in 15 minutes.

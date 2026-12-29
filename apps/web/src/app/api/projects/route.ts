@@ -42,7 +42,6 @@ export async function GET() {
         name: p.name,
         description: p.description,
         repositoryUrl: p.repositoryUrl,
-        branch: p.defaultBranch,
         sourceType: p.sourceType,
         createdAt: p.createdAt.toISOString(),
         updatedAt: p.updatedAt.toISOString(),

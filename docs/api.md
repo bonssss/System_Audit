@@ -18,6 +18,7 @@ The site uses this API itself. It is not a public, versioned API and can change 
 | 413 | Too large |
 | 429 | Too many attempts. The `Retry-After` header gives the seconds to wait |
 | 500 | Something failed on the server. Details are only in the server log |
+| 502 | GitHub or GitLab did not send the project |
 
 ## Account
 
