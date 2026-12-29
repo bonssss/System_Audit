@@ -26,7 +26,7 @@ The scanner is rule based. It reads your code as text and never runs it.
 
 - It can miss problems and raise false alarms. A clean scan is not proof that a project is secure.
 - The built-in list of vulnerable packages is short: 7 entries for 6 packages. Run `npm audit` or similar as well.
-- GitHub repositories must be public and use a branch named `main`, `master`, `trunk` or `develop`. GitLab links currently fail, because GitLab refuses the download.
+- GitHub repositories must be public, and only their default branch is scanned. GitLab links often fail, because GitLab refuses most direct downloads.
 - There is no "forgot password" email yet.
 
 ## Run it locally

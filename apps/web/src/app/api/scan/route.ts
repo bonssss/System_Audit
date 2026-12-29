@@ -105,7 +105,6 @@ export async function POST(req: NextRequest) {
             data: {
               name: projectName || gitResult.repoName,
               repositoryUrl: gitUrl,
-              defaultBranch: gitResult.defaultBranch,
               sourceType: 'GITHUB',
               userId: userId,
             },

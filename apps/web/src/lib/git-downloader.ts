@@ -10,8 +10,6 @@ const MAX_REDIRECTS = 5;
 const ALLOWED_FETCH_HOSTS = new Set([
   'github.com',
   'codeload.github.com',
-  'api.github.com',
-  'raw.githubusercontent.com',
   'gitlab.com',
 ]);
 
@@ -91,100 +89,38 @@ async function fetchFromGitHost(startUrl: string): Promise<Response> {
 }
 
 /**
- * Downloads and extracts source code files from a public Git repository URL
+ * Downloads the default branch of a public repository. "HEAD" stands for that branch,
+ * whatever it is called.
  */
-export async function downloadGitRepository(gitUrl: string): Promise<{ files: ProjectFileEntry[]; defaultBranch: string; repoName: string }> {
+export async function downloadGitRepository(gitUrl: string): Promise<{ files: ProjectFileEntry[]; repoName: string }> {
   const { host, owner, repoName } = parseGitUrl(gitUrl);
+  const archiveUrl =
+    host === 'github.com'
+      ? `https://github.com/${owner}/${repoName}/archive/HEAD.zip`
+      : `https://gitlab.com/${owner}/${repoName}/-/archive/HEAD/${repoName}-HEAD.zip`;
+  const unavailable = () => new HttpError(502, `${host} did not send the project. Try again later, or upload it as a .zip file.`);
 
-  logger.info({ host, owner, repoName }, 'Fetching Git repository archive...');
-
-  // Try downloading ZIP archive from main / master branch
-  const branches = ['main', 'master', 'trunk', 'develop'];
-  let zipBuffer: Buffer | null = null;
-  let successfulBranch = 'main';
-
-  for (const branch of branches) {
-    const zipUrl =
-      host === 'github.com'
-        ? `https://github.com/${owner}/${repoName}/archive/refs/heads/${branch}.zip`
-        : `https://gitlab.com/${owner}/${repoName}/-/archive/${branch}/${repoName}-${branch}.zip`;
-
-    try {
-      const res = await fetchFromGitHost(zipUrl);
-
-      if (res.ok) {
-        const archive = await readBodyLimited(res, LIMITS.archiveBytes, 'Repository archive');
-        if (archive.byteLength > 100) {
-          zipBuffer = archive;
-          successfulBranch = branch;
-          break;
-        }
-      }
-    } catch (err) {
-      if (err instanceof HttpError) throw err;
-      logger.warn({ branch, err }, 'Failed to fetch branch zip archive, trying next');
+  let res: Response;
+  try {
+    res = await fetchFromGitHost(archiveUrl);
+  } catch (err) {
+    logger.warn({ err, host, owner, repoName }, 'Repository download failed');
+    throw unavailable();
+  }
+  if (!res.ok) {
+    await res.body?.cancel();
+    logger.warn({ status: res.status, host, owner, repoName }, 'Repository download was refused');
+    // Private repositories look like missing ones: 404 on GitHub, 403 on GitLab
+    if (res.status === 404 || res.status === 403) {
+      throw new HttpError(400, 'That repository could not be opened. Check the link, and that the repository is public.');
     }
+    throw unavailable();
   }
 
-  if (!zipBuffer) {
-    // If direct zip download fails, try GitHub API tree if it's GitHub
-    if (host === 'github.com') {
-      try {
-        const treeRes = await fetchFromGitHost(`https://api.github.com/repos/${owner}/${repoName}/git/trees/main?recursive=1`);
-        if (treeRes.ok) {
-          const treeData = await treeRes.json();
-          const tree = treeData.tree || [];
-          const files: ProjectFileEntry[] = [];
-          let remainingBytes: number = LIMITS.extractedBytes;
-
-          for (const item of tree.slice(0, 50)) {
-            if (item.type === 'blob' && !item.path.includes('.git/') && !item.path.includes('node_modules/')) {
-              try {
-                const rawRes = await fetchFromGitHost(`https://raw.githubusercontent.com/${owner}/${repoName}/main/${item.path}`);
-                if (rawRes.ok) {
-                  const raw = await readBodyLimited(rawRes, remainingBytes, 'Repository');
-                  remainingBytes -= raw.byteLength;
-                  const content = raw.toString('utf8');
-                  files.push({
-                    path: item.path,
-                    content,
-                    size: content.length,
-                  });
-                }
-              } catch (err) {
-                if (err instanceof HttpError) throw err;
-              }
-            }
-          }
-
-          if (files.length > 0) {
-            return { files, defaultBranch: 'main', repoName };
-          }
-        }
-      } catch (apiErr) {
-        if (apiErr instanceof HttpError) throw apiErr;
-        logger.error({ apiErr }, 'GitHub API tree fetch failed');
-      }
-    }
-
-    throw new HttpError(400, 'That repository could not be opened. Check the link, and that the repository is public.');
-  }
-
-  const rawFiles = await extractZipFiles(zipBuffer);
-
-  // Strip top-level archive directory prefix (e.g. "repo-main/src/..." -> "src/...")
-  const files: ProjectFileEntry[] = rawFiles.map((f) => {
-    const parts = f.path.split('/');
-    const cleanedPath = parts.length > 1 ? parts.slice(1).join('/') : f.path;
-    return {
-      ...f,
-      path: cleanedPath,
-    };
-  });
-
+  const files = await extractZipFiles(await readBodyLimited(res, LIMITS.archiveBytes, 'Repository archive'));
   return {
-    files,
-    defaultBranch: successfulBranch,
+    // Archives put everything in one folder, such as "repo-1a2b3c/"
+    files: files.map((f) => ({ ...f, path: f.path.slice(f.path.indexOf('/') + 1) })),
     repoName,
   };
 }
