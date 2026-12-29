@@ -1,14 +1,13 @@
 import type { Metadata } from 'next';
 import Script from 'next/script';
 import './globals.css';
-import { Sidebar } from '@/components/layout/Sidebar';
+import { AppNav } from '@/components/layout/AppNav';
 import { AuthProvider } from '@/lib/auth-context';
 import { ThemeProvider } from '@/lib/theme-context';
-import { SidebarProvider } from '@/lib/sidebar-context';
 
 export const metadata: Metadata = {
-  title: 'System Audit - Enterprise Code Security Platform',
-  description: 'AI-powered project scanner and system auditing security platform.',
+  title: 'System Audit: ship with a clear head',
+  description: 'Scan a project for security problems, risky packages and messy code, and get a short list of what to fix first.',
   icons: {
     icon: [
       { url: '/favicon.svg', type: 'image/svg+xml' },
@@ -34,7 +33,7 @@ export default function RootLayout({
                 try {
                   var theme = localStorage.getItem('ai_scanner_theme_preference');
                   var supportDarkMode = window.matchMedia('(prefers-color-scheme: dark)').matches;
-                  if (theme === 'light' || (!theme && !supportDarkMode)) {
+                  if (theme === 'light' || (theme !== 'dark' && !supportDarkMode)) {
                     document.documentElement.classList.remove('dark');
                     document.documentElement.classList.add('light');
                   } else {
@@ -47,15 +46,11 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className="bg-background text-foreground min-h-screen flex antialiased selection:bg-zinc-800 selection:text-white dark:selection:bg-zinc-200 dark:selection:text-black">
+      <body className="bg-background text-foreground min-h-screen flex flex-col antialiased selection:bg-primary selection:text-primary-foreground">
         <ThemeProvider>
           <AuthProvider>
-            <SidebarProvider>
-              <Sidebar />
-              <main className="flex-1 flex flex-col min-w-0 overflow-y-auto bg-transparent">
-                {children}
-              </main>
-            </SidebarProvider>
+            <AppNav />
+            <main className="flex-1 min-w-0 flex flex-col">{children}</main>
           </AuthProvider>
         </ThemeProvider>
 

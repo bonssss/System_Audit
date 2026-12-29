@@ -1,104 +1,94 @@
 'use client';
 
-import React, { useEffect, useState, use } from 'react';
+import React, { use, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Header } from '@/components/layout/Header';
-import { ProjectScoreDial } from '@/components/charts/ProjectScoreDial';
-import { RadarMetricsChart } from '@/components/charts/RadarMetricsChart';
-import { SeverityBarChart } from '@/components/charts/SeverityBarChart';
-import { LanguageDonutChart } from '@/components/charts/LanguageDonutChart';
-import { IssueTable } from '@/components/scanner/IssueTable';
-import { CodeViewer } from '@/components/scanner/CodeViewer';
-import { ArchitectureGraph } from '@/components/scanner/ArchitectureGraph';
-import { DependencyTable } from '@/components/scanner/DependencyTable';
-import { ExportCenter } from '@/components/scanner/ExportCenter';
+import { ScanIssue, Scores } from '@ai-scanner/shared';
 import { ScanProgressBar } from '@/components/layout/ScanProgressBar';
-import {
-  LayoutDashboard,
-  ShieldAlert,
-  FileCode2,
-  Network,
-  PackageSearch,
-  FileText,
-  Clock,
-  ArrowLeft,
-  Share2,
-  RefreshCw,
-  Sparkles,
-} from 'lucide-react';
-import { ScanResult, Scores } from '@ai-scanner/shared';
-import { getSeverityColor } from '@/lib/utils';
+import { ErrorNote, Loading } from '@/components/layout/Status';
+import { RiskBars } from '@/components/scanner/RiskBars';
+import { DependencyTable } from '@/components/scanner/DependencyTable';
+import { ExportMenu } from '@/components/scanner/ExportMenu';
+import { FindingsList } from '@/components/scanner/FindingsList';
+import { ScanAgainButton } from '@/components/scanner/ScanAgainButton';
+import { ScanOverview } from '@/components/scanner/ScanOverview';
+import { api } from '@/lib/api';
+import { isOpenFinding, scanHeadline } from '@/lib/finding-text';
+import { page, pageTitle, panel, primaryButton, secondaryButton } from '@/lib/ui';
+import { cn } from '@/lib/utils';
+
+type Tab = 'findings' | 'dependencies' | 'overview';
 
 export default function ScanDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const [scan, setScan] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [errorMsg, setErrorMsg] = useState<string>('');
-  const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'ISSUES' | 'CODE' | 'ARCH' | 'DEPS' | 'REPORTS'>('OVERVIEW');
-  const [selectedFileForViewer, setSelectedFileForViewer] = useState<string>('');
-  const [selectedLineForViewer, setSelectedLineForViewer] = useState<number>(1);
+  const [loadError, setLoadError] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [activeTab, setActiveTab] = useState<Tab>('findings');
 
-  const fetchScan = async () => {
+  const fetchScan = useCallback(async () => {
     try {
       setIsLoading(true);
-      setErrorMsg('');
-      const res = await fetch(`/api/scans/${id}`);
-      const data = await res.json();
-      if (data.success && data.data) {
-        setScan(data.data);
-      } else {
-        setErrorMsg(data.error || 'The requested scan could not be loaded.');
-      }
+      setLoadError('');
+      setScan(await api(`/api/scans/${id}`));
     } catch (err: any) {
-      console.error('Failed to fetch scan', err);
-      setErrorMsg(err.message || 'Network error while loading scan details.');
+      setLoadError(err.message);
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [id]);
 
   useEffect(() => {
     fetchScan();
-  }, [id]);
+  }, [fetchScan]);
+
+  const changeStatus = async (issueId: string, status: ScanIssue['status']) => {
+    setActionError('');
+    try {
+      await api(`/api/issues/${issueId}`, { method: 'PATCH', json: { status } });
+      setScan((current: any) => ({
+        ...current,
+        issues: current.issues.map((i: ScanIssue) => (i.id === issueId ? { ...i, status } : i)),
+      }));
+      return true;
+    } catch (err: any) {
+      setActionError(`That change wasn't saved. ${err.message}`);
+      return false;
+    }
+  };
 
   if (isLoading) {
-    return (
-      <div className="flex-1 flex flex-col items-center justify-center min-h-[60vh] space-y-4">
-        <div className="w-10 h-10 border-4 border-foreground border-t-transparent rounded-full animate-spin" />
-        <p className="text-xs text-muted-foreground font-mono">Loading code scan audit artifacts...</p>
-      </div>
-    );
+    return <Loading label="Loading the scan..." />;
   }
 
   if (!scan) {
     return (
       <div className="flex-1 p-12 text-center max-w-md mx-auto space-y-4">
-        <div className="w-12 h-12 rounded-2xl bg-muted/40 border border-border flex items-center justify-center mx-auto text-muted-foreground">
-          <ShieldAlert className="w-6 h-6" />
-        </div>
-        <h2 className="text-lg font-bold text-foreground">Scan Not Found</h2>
-        <p className="text-xs text-muted-foreground leading-relaxed">
-          {errorMsg || 'The requested scan ID could not be loaded from the database.'}
-        </p>
-        <div className="flex items-center justify-center gap-3 pt-2">
+        <h1 className="text-xl font-bold text-foreground">This scan can&apos;t be shown</h1>
+        <p className="text-base text-muted-foreground">{loadError}</p>
+        <div className="flex items-center justify-center gap-2 pt-2">
           <button
+            type="button"
             onClick={fetchScan}
-            className="px-4 py-2 bg-foreground text-background hover:opacity-90 rounded-xl text-xs font-bold transition-all shadow-sm flex items-center gap-2"
+            className={primaryButton}
           >
-            <RefreshCw className="w-3.5 h-3.5" />
-            <span>Retry</span>
+            Try again
           </button>
           <Link
             href="/dashboard"
-            className="px-4 py-2 bg-surface hover:bg-surface-hover border border-border rounded-xl text-xs font-semibold text-foreground transition-colors"
+            className={secondaryButton}
           >
-            Return to Dashboard
+            See all projects
           </Link>
         </div>
       </div>
     );
   }
 
+  const issues: ScanIssue[] = scan.issues ?? [];
+  const dependencies = scan.dependencies ?? [];
+  const isCompleted = scan.status === 'COMPLETED';
+  // Unfinished scans still carry the database default scores of 100, so these are only shown when completed
   const scores: Scores = {
     overall: scan.overallScore,
     grade: scan.grade,
@@ -110,185 +100,91 @@ export default function ScanDetailPage({ params }: { params: Promise<{ id: strin
     documentation: scan.docScore,
     testing: scan.testScore,
   };
-
-  // Source files are not stored, so only the lines quoted by findings can be shown
-  const linesByFile = new Map<string, Map<number, string | null>>();
-  for (const f of scan.files || []) {
-    linesByFile.set(f.filePath, new Map());
-  }
-  for (const { location } of scan.issues || []) {
-    const fileLines = linesByFile.get(location.filePath) ?? new Map<number, string | null>();
-    fileLines.set(location.startLine, location.snippet || fileLines.get(location.startLine) || null);
-    linesByFile.set(location.filePath, fileLines);
-  }
-  const codeFiles = Array.from(linesByFile, ([filePath, fileLines]) => ({
-    filePath,
-    lines: Array.from(fileLines, ([number, text]) => ({ number, text })).sort((x, y) => x.number - y.number),
-  }));
-
-  const handleSelectFileLocation = (filePath: string, line: number) => {
-    setSelectedFileForViewer(filePath);
-    setSelectedLineForViewer(line);
-    setActiveTab('CODE');
-  };
+  const tabs: { id: Tab; label: string }[] = [
+    { id: 'findings', label: `Findings (${issues.filter(isOpenFinding).length})` },
+    { id: 'dependencies', label: `Dependencies (${dependencies.length})` },
+    { id: 'overview', label: 'Overview' },
+  ];
 
   return (
-    <div className="flex-1 flex flex-col pb-20">
-      <Header
-        title={scan.project?.name || 'Scan Analysis'}
-        subtitle={`Scan ID: ${scan.id} • Date: ${new Date(scan.createdAt).toLocaleString()} • Duration: ${scan.durationMs}ms`}
-      />
-
-      <div className="px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 space-y-6 max-w-7xl">
-        {/* Navigation Breadcrumb & Actions */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <Link
-              href="/dashboard"
-              className="p-2 rounded-xl bg-surface border border-border text-muted-foreground hover:text-foreground transition-colors flex-shrink-0"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </Link>
-            <div className="min-w-0">
-              <div className="text-xs text-muted-foreground font-mono truncate">
-                Projects / {scan.project?.name || 'Project'} / Scans
-              </div>
-              <h2 className="text-lg sm:text-xl font-extrabold text-foreground tracking-tight truncate">
-                {scan.project?.name} Audit Overview
-              </h2>
-            </div>
+    <div className={cn(page, 'space-y-6')}>
+        <div className="flex flex-wrap items-end justify-between gap-5">
+          <div className="flex-1 basis-96 min-w-0">
+            <p className="mb-2 text-base text-muted-foreground">
+              <Link href={`/projects/${scan.project.id}`} className="font-semibold text-foreground hover:underline">
+                {scan.project.name}
+              </Link>
+              , scanned {new Date(scan.createdAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
+            </p>
+            <h1 className={pageTitle}>
+              {isCompleted ? scanHeadline(issues) : scan.status === 'FAILED' ? 'This scan failed' : 'Scan in progress'}
+            </h1>
           </div>
-
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setActiveTab('REPORTS')}
-              className="flex items-center gap-2 bg-surface hover:bg-surface-hover text-foreground border border-border text-xs font-semibold px-4 py-2 rounded-xl transition-all shadow-sm flex-shrink-0"
-            >
-              <FileText className="w-4 h-4 text-foreground" />
-              <span>Export Audit</span>
-            </button>
+          <div className="flex gap-2">
+            {isCompleted && <ExportMenu scanId={scan.id} />}
+            <ScanAgainButton project={scan.project} onError={setActionError} />
           </div>
         </div>
 
-        {/* Live Scan Status Bar if Running */}
-        {scan.status === 'RUNNING' && (
-          <ScanProgressBar scanId={scan.id} onComplete={fetchScan} />
+        {isCompleted && issues.some(isOpenFinding) && (
+          <RiskBars
+            max={150}
+            counts={issues.filter(isOpenFinding).reduce<Record<string, number>>((n, i) => ({ ...n, [i.severity]: (n[i.severity] ?? 0) + 1 }), {})}
+            className="h-16"
+          />
         )}
 
-        {/* Tab Navigation Menu */}
-        <div className="flex items-center gap-2 border-b border-border pb-2 overflow-x-auto text-xs font-semibold scrollbar-none flex-nowrap">
-          {[
-            { id: 'OVERVIEW', label: 'Overview & Scores', icon: LayoutDashboard },
-            { id: 'ISSUES', label: `Issues (${scan.issues?.length || 0})`, icon: ShieldAlert },
-            { id: 'CODE', label: 'Interactive Code Viewer', icon: FileCode2 },
-            { id: 'ARCH', label: 'Architecture & Graphs', icon: Network },
-            { id: 'DEPS', label: `Dependencies (${scan.dependencies?.length || 0})`, icon: PackageSearch },
-            { id: 'REPORTS', label: 'Compliance Reports & Export', icon: FileText },
-          ].map((tab) => {
-            const Icon = tab.icon;
-            const isActive = activeTab === tab.id;
+        {actionError && (
+          <ErrorNote>{actionError}</ErrorNote>
+        )}
 
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id as any)}
-                className={`flex items-center gap-2 px-4 py-2.5 rounded-xl transition-all whitespace-nowrap ${
-                  isActive
-                    ? 'bg-foreground text-background font-bold shadow-sm'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-surface-hover'
-                }`}
-              >
-                <Icon className="w-4 h-4" />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
+        {scan.status === 'RUNNING' && <ScanProgressBar scanId={scan.id} onComplete={fetchScan} />}
 
-        {/* Tab 1: OVERVIEW */}
-        {activeTab === 'OVERVIEW' && (
-          <div className="space-y-6">
-            {/* Unfinished scans still carry the database default scores of 100 */}
-            {scan.status === 'COMPLETED' ? (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <ProjectScoreDial scores={scores} />
-                <RadarMetricsChart scores={scores} />
-              </div>
-            ) : (
-              <div className="clean-card p-6 text-sm text-foreground">
-                {scan.status === 'FAILED'
-                  ? `This scan failed, so it has no scores. ${scan.errorMessage || ''}`
-                  : 'This scan has not finished, so it has no scores yet.'}
-              </div>
-            )}
+        {!isCompleted && (
+          <p className={cn(panel, 'p-6 text-base text-foreground')}>
+            {scan.status === 'FAILED'
+              ? `There are no results to show. ${scan.errorMessage || ''}`
+              : 'Results appear here when the scan finishes.'}
+          </p>
+        )}
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <SeverityBarChart issues={scan.issues || []} />
-              <LanguageDonutChart languages={scan.languages || []} />
-            </div>
-
-            {/* Quick Issues Preview */}
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="text-base font-bold text-foreground flex items-center gap-2">
-                  <ShieldAlert className="w-4 h-4 text-rose-600 dark:text-rose-400" />
-                  <span>Top Findings & Security Vulnerabilities</span>
-                </h3>
+        {isCompleted && (
+          <>
+            <div className="flex flex-wrap gap-x-6 border-b border-border">
+              {tabs.map((tab) => (
                 <button
-                  onClick={() => setActiveTab('ISSUES')}
-                  className="text-xs text-foreground font-semibold hover:underline"
+                  key={tab.id}
+                  type="button"
+                  aria-pressed={activeTab === tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={cn(
+                    'min-h-12 -mb-px border-b-2 text-base font-semibold transition-colors',
+                    activeTab === tab.id
+                      ? 'border-primary text-foreground'
+                      : 'border-transparent text-muted-foreground hover:text-foreground'
+                  )}
                 >
-                  View all {scan.issues?.length || 0} issues →
+                  {tab.label}
                 </button>
-              </div>
+              ))}
+            </div>
 
-              <IssueTable
-                issues={(scan.issues || []).slice(0, 5)}
-                onSelectFileLocation={handleSelectFileLocation}
+            {/* Kept mounted so that filters and the open finding survive a look at another tab */}
+            <div hidden={activeTab !== 'findings'}>
+              <FindingsList key={scan.id} issues={issues} onStatusChange={changeStatus} />
+            </div>
+            {activeTab === 'dependencies' && <DependencyTable dependencies={dependencies} />}
+            {activeTab === 'overview' && (
+              <ScanOverview
+                scores={scores}
+                hasCritical={issues.some((i) => i.severity === 'CRITICAL')}
+                statistics={scan.statistics}
+                languages={scan.languages ?? []}
+                architecture={scan.architecture}
               />
-            </div>
-          </div>
+            )}
+          </>
         )}
-
-        {/* Tab 2: ISSUES */}
-        {activeTab === 'ISSUES' && (
-          <IssueTable
-            issues={scan.issues || []}
-            onSelectFileLocation={handleSelectFileLocation}
-          />
-        )}
-
-        {/* Tab 3: CODE VIEWER */}
-        {activeTab === 'CODE' && (
-          <CodeViewer
-            files={codeFiles}
-            issues={scan.issues || []}
-            initialSelectedFile={selectedFileForViewer}
-            initialSelectedLine={selectedLineForViewer}
-          />
-        )}
-
-        {/* Tab 4: ARCHITECTURE */}
-        {activeTab === 'ARCH' && (
-          scan.architecture ? (
-            <ArchitectureGraph architecture={scan.architecture} />
-          ) : (
-            <div className="clean-card p-12 text-center text-xs text-muted-foreground">
-              No architecture data was recorded for this scan.
-            </div>
-          )
-        )}
-
-        {/* Tab 5: DEPENDENCIES */}
-        {activeTab === 'DEPS' && (
-          <DependencyTable dependencies={scan.dependencies || []} />
-        )}
-
-        {/* Tab 6: REPORTS */}
-        {activeTab === 'REPORTS' && (
-          <ExportCenter scanId={scan.id} projectName={scan.project?.name || 'Project'} />
-        )}
-      </div>
     </div>
   );
 }

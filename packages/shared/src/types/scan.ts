@@ -14,6 +14,8 @@ export function compareSeverity(a: { severity: string }, b: { severity: string }
   return rank(a) - rank(b);
 }
 
+export const ISSUE_STATUSES = ['OPEN', 'CONFIRMED', 'RESOLVED', 'FALSE_POSITIVE', 'MUTED'] as const;
+
 export type IssueCategory =
   | 'SECURITY'
   | 'CODE_QUALITY'
@@ -65,7 +67,7 @@ export interface ScanIssue {
   cwe?: string;
   owaspCategory?: string;
   remediation?: AIRemediation;
-  status: 'OPEN' | 'CONFIRMED' | 'RESOLVED' | 'FALSE_POSITIVE' | 'MUTED';
+  status: (typeof ISSUE_STATUSES)[number];
   createdAt: string;
 }
 

@@ -1,347 +1,229 @@
-'use client';
-
 import React from 'react';
 import Link from 'next/link';
-import { 
-  ShieldAlert, 
-  Terminal, 
-  Sparkles, 
-  ArrowRight, 
-  Layers, 
-  CheckCircle2, 
-  Cpu, 
-  FileCode2, 
-  Lock, 
-  Boxes, 
-  Flame, 
-  Database, 
-  Container, 
-  KeyRound,
-  FileText,
-  FileSpreadsheet,
-  Download,
-  Github,
-  Zap,
-  Check
-} from 'lucide-react';
-import { LandingNav } from '@/components/landing/LandingNav';
-import { InteractiveScannerDemo } from '@/components/landing/InteractiveScannerDemo';
-import { EnginesShowcase } from '@/components/landing/EnginesShowcase';
-import { ArchitectureFlow } from '@/components/landing/ArchitectureFlow';
-import { LandingComparison } from '@/components/landing/LandingComparison';
-import { LandingFaq } from '@/components/landing/LandingFaq';
+import { Boxes, Gauge, ShieldAlert, Shuffle } from 'lucide-react';
+import { Appear, SectionHeading, SkyLabel, Words } from '@/components/landing/Appear';
+import { CheckCards } from '@/components/landing/CheckCards';
+import { LandingNav, StartLink } from '@/components/landing/LandingActions';
+import { LandingExample } from '@/components/landing/LandingExample';
+import { LandingHero } from '@/components/landing/LandingHero';
+import { ProblemsCard, ScoreCard } from '@/components/landing/SampleCards';
+import { listChecks } from '@/lib/finding-text';
+import { primaryButton } from '@/lib/ui';
+
+const TROUBLE = [
+  { icon: ShieldAlert, title: 'Security holes', text: 'Queries open to injection, secrets saved in the code and packages with known problems.' },
+  { icon: Boxes, title: 'Risky containers', text: 'Docker images with no fixed version, containers running as root and pods that reach their host.' },
+  { icon: Gauge, title: 'Slow spots', text: 'Database queries inside loops, whole tables loaded at once and fields with no index.' },
+  { icon: Shuffle, title: 'Tangled code', text: 'Files that import each other in a circle, copied blocks and code that can never run.' },
+];
+
+const ANSWERS = [
+  {
+    question: 'What can I scan?',
+    answer:
+      'A public GitHub repository or a .zip up to 50 MB. JavaScript and TypeScript get the most checks. Python, Java, PHP, C#, Go and Ruby get some.',
+  },
+  {
+    question: 'Do you keep my code?',
+    answer:
+      'Not the files themselves. They are read during the scan and then dropped. Your report keeps file names and the lines it quotes, until you delete the project.',
+  },
+  {
+    question: 'Can I trust the result?',
+    answer:
+      'Treat it as a second pair of eyes. It looks for known patterns, so it can miss problems and sometimes flags code that is fine. Keep testing and reviewing.',
+  },
+];
+
+const EXPORTS = ['HTML', 'Print', 'CSV', 'JSON'];
+const at = (i: number) => ({ '--i': i }) as React.CSSProperties;
+const FEATURE = 'appear-item flex flex-col p-6 sm:p-8 rounded-[1.75rem] bg-surface overflow-hidden';
+
+function Feature({ i, tag, title, text, children }: { i: number; tag: string; title: string; text: string; children: React.ReactNode }) {
+  return (
+    <li className={FEATURE} style={at(i)}>
+      <span className="self-start px-3 py-1 rounded-full bg-background text-sm font-semibold text-brand">{tag}</span>
+      <h3 className="mt-4 font-display text-4xl leading-none">{title}</h3>
+      <p className="mt-3 text-base text-muted-foreground">{text}</p>
+      <div className="flex-1 min-h-56 mt-7 -mb-6 sm:-mb-8 px-5 sm:px-6 pt-6 rounded-t-3xl bg-background shadow-[0_10px_50px_-15px_rgb(10_40_90/0.25)]">{children}</div>
+    </li>
+  );
+}
 
 export default function LandingPage() {
+  const areas = listChecks();
+  const total = areas.reduce((n, area) => n + area.checks.length, 0);
+  // Two from every area, so that the row shows the whole range
+  const shown = [0, 1].flatMap((n) => areas.map((area) => ({ ...area.checks[n], area: area.title })));
+
   return (
-    <div className="min-h-screen bg-background text-foreground transition-colors duration-200 selection:bg-zinc-800 selection:text-white dark:selection:bg-zinc-200 dark:selection:text-black">
-      {/* Sticky Top Navbar */}
+    // The bright sky is the point of this page, so it looks the same in both themes
+    <div data-landing className="light bg-background text-foreground [color-scheme:light]">
       <LandingNav />
+      <LandingHero />
 
-      {/* Hero Section */}
-      <section className="relative overflow-hidden pt-12 pb-20 sm:pt-20 sm:pb-28 border-b border-border/40">
-        {/* Subtle Ambient Background Gradients */}
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[350px] bg-gradient-to-tr from-blue-500/10 via-purple-500/10 to-emerald-500/10 blur-[120px] pointer-events-none -z-10" />
-
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-8">
-          {/* Announcement Badge */}
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface border border-border shadow-sm text-xs text-muted-foreground font-medium animate-in fade-in slide-in-from-top-4 duration-500 max-w-full flex-wrap justify-center">
-            <span className="flex h-2 w-2 relative flex-shrink-0">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-            </span>
-            <span className="font-semibold text-foreground">System Audit v2.4 Released</span>
-            <span className="text-muted-foreground/60 hidden sm:inline">•</span>
-            <span className="font-mono text-[11px] hidden sm:inline">14 AST Engines + Unified Diff AI</span>
-          </div>
-
-          {/* Main Hero Headline */}
-          <div className="space-y-4 max-w-4xl mx-auto">
-            <h1 className="text-3xl sm:text-5xl md:text-6xl lg:text-7xl font-extrabold tracking-tight text-foreground leading-[1.12]">
-              Autonomous Code Audits.{' '}
-              <span className="bg-gradient-to-r from-zinc-900 via-zinc-700 to-zinc-500 dark:from-white dark:via-zinc-300 dark:to-zinc-500 bg-clip-text text-transparent block sm:inline">
-                Instant AI Patches.
-              </span>
-            </h1>
-            <p className="text-sm sm:text-base md:text-lg text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-              Enterprise-grade static analysis combining 14 specialized AST engines—from Shannon entropy secrets and OWASP Top 10 to Docker/K8s hardening—with autonomous unified diff remediations.
-            </p>
-          </div>
-
-          {/* Action Buttons */}
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
-            <Link
-              href="/scanner"
-              className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-foreground text-background font-bold text-sm hover:opacity-90 transition-all flex items-center justify-center gap-2 shadow-lg shadow-foreground/10 group"
-            >
-              <Terminal className="w-4 h-4 group-hover:rotate-6 transition-transform" />
-              <span>Launch Live Scanner</span>
-              <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
-            </Link>
-
-            <a
-              href="#simulator"
-              className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-surface hover:bg-surface-hover border border-border font-semibold text-sm text-foreground transition-colors flex items-center justify-center gap-2"
-            >
-              <Sparkles className="w-4 h-4 text-amber-500" />
-              <span>Explore Interactive Demo</span>
-            </a>
-          </div>
-
-          {/* Hero Metrics Pill Bar */}
-          <div className="pt-8 border-t border-border/50 grid grid-cols-2 md:grid-cols-4 gap-4 max-w-4xl mx-auto">
-            <div className="p-3 bg-surface/50 rounded-xl border border-border">
-              <div className="text-xl sm:text-2xl font-extrabold font-mono text-foreground">14</div>
-              <div className="text-[11px] text-muted-foreground">Specialized Engines</div>
-            </div>
-            <div className="p-3 bg-surface/50 rounded-xl border border-border">
-              <div className="text-xl sm:text-2xl font-extrabold font-mono text-foreground">&lt; 1.2s</div>
-              <div className="text-[11px] text-muted-foreground">Scan Time / 50k LOC</div>
-            </div>
-            <div className="p-3 bg-surface/50 rounded-xl border border-border">
-              <div className="text-xl sm:text-2xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400">99.4%</div>
-              <div className="text-[11px] text-muted-foreground">AI Fix Accuracy</div>
-            </div>
-            <div className="p-3 bg-surface/50 rounded-xl border border-border">
-              <div className="text-xl sm:text-2xl font-extrabold font-mono text-foreground">0 Byte</div>
-              <div className="text-[11px] text-muted-foreground">Source Retention</div>
-            </div>
-          </div>
-        </div>
+      <section className="px-4 py-24 sm:py-36">
+        <Appear className="max-w-5xl mx-auto text-center">
+          <SkyLabel>Why use it</SkyLabel>
+          <h2 className="mt-7 font-display text-[clamp(2.5rem,6vw,5rem)] leading-[1.04] text-balance">
+            <Words text="Nobody wants a report with 300 warnings. You want the *few* that matter, in *plain* words, before your users find them." />
+          </h2>
+          <dl className="mt-16 sm:mt-24 grid sm:grid-cols-3 gap-10">
+            {[
+              [total, 'kinds of problem it looks for'],
+              [8, 'programming languages, two of them in depth'],
+              ['50 MB', 'is the largest project it takes'],
+            ].map(([value, label], i) => (
+              <div key={label} className="appear-item flex flex-col-reverse justify-end gap-2" style={at(i * 2 + 6)}>
+                <dt className="text-base text-muted-foreground">{label}</dt>
+                <dd className="font-display text-7xl leading-none">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </Appear>
       </section>
 
-      {/* Interactive Scanner Playground Section */}
-      <section id="simulator" className="scroll-mt-20 py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
-        <div className="text-center space-y-3 max-w-3xl mx-auto">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 text-xs font-semibold border border-amber-500/20">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Interactive Code Sandbox</span>
+      <section className="m-3 py-20 sm:py-28 rounded-[2rem] sky-photo">
+        <SectionHeading onSky label="What it finds" text="Four kinds of trouble, *one* list">
+          One scan looks at your code, your packages and your setup files together.
+        </SectionHeading>
+        <Appear className="mt-14 max-w-7xl mx-auto px-3 sm:px-8">
+          <ul className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {TROUBLE.map(({ icon: Icon, title, text }, i) => (
+              <li key={title} className="appear-item p-7 rounded-[1.75rem] bg-background transition-transform hover:-translate-y-2" style={at(i)}>
+                <span className="w-14 h-14 flex items-center justify-center rounded-full bg-surface text-brand">
+                  <Icon aria-hidden className="w-6 h-6" />
+                </span>
+                <h3 className="mt-14 font-display text-3xl leading-none">{title}</h3>
+                <p className="mt-3 text-base text-muted-foreground">{text}</p>
+              </li>
+            ))}
+          </ul>
+        </Appear>
+      </section>
+
+      <section className="py-24 sm:py-36">
+        <SectionHeading label="How it helps" text="Less reading, more *fixing*" />
+        <Appear className="mt-14 max-w-6xl mx-auto px-3 sm:px-8">
+          <ul className="grid md:grid-cols-2 gap-4">
+            <Feature i={0} tag="Order" title="Worst first" text="What could hurt you is at the top. The rest can wait.">
+              <ul className="space-y-3 text-base font-medium">
+                {[
+                  ['bg-[#e5342b]', 'Open to SQL injection'],
+                  ['bg-[#e5342b]', 'Open to command injection'],
+                  ['bg-[#ff9330]', 'Query inside a loop'],
+                  ['bg-[#f5c518]', 'No fixed image version'],
+                ].map(([colour, name], i) => (
+                  <li key={name} className="appear-item flex items-center gap-3" style={at(i + 4)}>
+                    <span aria-hidden className={`w-2.5 h-7 rounded-full ${colour}`} />
+                    {name}
+                  </li>
+                ))}
+              </ul>
+            </Feature>
+            <Feature i={1} tag="Advice" title="Says how to fix it" text="Every problem comes with why it matters and what to do.">
+              <pre className="space-y-3 text-sm leading-relaxed whitespace-pre-wrap break-words">
+                <code className="appear-item block p-3.5 rounded-2xl bg-rose-50 text-rose-900" style={at(5)}>
+                  {`"... WHERE id = '" + id + "'"`}
+                </code>
+                <code className="appear-item block p-3.5 rounded-2xl bg-emerald-50 text-emerald-900" style={at(9)}>
+                  {'"... WHERE id = $1", [id]'}
+                </code>
+              </pre>
+            </Feature>
+            <Feature i={2} tag="Progress" title="Shows if it’s getting better" text="Scan again after a change and compare it with last time.">
+              <div aria-hidden className="h-48 flex items-end gap-2.5 sm:gap-4">
+                {[38, 46, 44, 61, 69, 88].map((height, i, all) => (
+                  <span key={height} className="flex-1 h-full flex items-end rounded-t-2xl bg-[#e8effb]">
+                    <span className={`appear-item w-full rounded-t-2xl ${i === all.length - 1 ? 'bg-brand' : 'bg-[#9dbcf7]'}`} style={{ ...at(i + 5), height: `${height}%` }} />
+                  </span>
+                ))}
+              </div>
+            </Feature>
+            <Feature i={3} tag="Sharing" title="Leaves with you" text="Download the report to send, print or load into another tool.">
+              <ul className="grid grid-cols-2 gap-3">
+                {EXPORTS.map((name, i) => (
+                  <li key={name} className="appear-item py-5 text-center font-display text-3xl leading-none rounded-2xl bg-surface" style={at(i + 5)}>
+                    {name}
+                  </li>
+                ))}
+              </ul>
+            </Feature>
+          </ul>
+        </Appear>
+      </section>
+
+      <LandingExample />
+
+      <section className="py-24 sm:py-36">
+        <SectionHeading label="The checks" text={`${total} things it *looks* for`} />
+        <div className="mt-14">
+          <CheckCards checks={shown} />
+        </div>
+        <p className="mt-10 text-center">
+          <Link href="/rules" className={`${primaryButton} text-base`}>
+            See all {total}
+          </Link>
+        </p>
+      </section>
+
+      <section id="questions" className="pb-24 sm:pb-36 scroll-mt-24">
+        <SectionHeading label="Questions" text="Good to *know* first" />
+        <Appear className="mt-14 max-w-6xl mx-auto px-3 sm:px-8">
+          <dl className="grid md:grid-cols-3 gap-4">
+            {ANSWERS.map(({ question, answer }, i) => (
+              <div key={question} className="appear-item p-7 sm:p-8 rounded-[1.75rem] bg-surface" style={at(i)}>
+                <dt className="font-display text-3xl leading-none">{question}</dt>
+                <dd className="mt-4 text-base text-muted-foreground">{answer}</dd>
+              </div>
+            ))}
+          </dl>
+        </Appear>
+      </section>
+
+      <section className="relative m-3 min-h-[46rem] pt-36 pb-72 rounded-[2rem] sky overflow-hidden">
+        <img
+          src="/sky/clouds.webp"
+          alt=""
+          loading="lazy"
+          className="absolute left-1/2 -ml-[max(58%,650px)] top-[55%] w-[max(116%,1300px)] max-w-none animate-drift"
+        />
+        <Appear className="max-lg:hidden">
+          <div aria-hidden className="appear-item absolute top-20 right-[4%]" style={at(4)}>
+            <ProblemsCard className="w-72 rotate-[11deg]" />
           </div>
-          <h2 className="text-3xl sm:text-4xl font-extrabold text-foreground tracking-tight">
-            See How System Audit Detects & Fixes Bugs In Real-Time
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Select a vulnerability preset below or click &quot;Run Engine Scan&quot; to test our multi-engine tokenizer, entropy calculations, and unified diff synthesizer.
+          <div aria-hidden className="appear-item absolute bottom-24 left-[4%]" style={at(7)}>
+            <ScoreCard className="w-80 -rotate-[9deg]" />
+          </div>
+        </Appear>
+        <div className="relative">
+          <SectionHeading onSky label="Your turn" text="What’s hiding in *yours?*">
+            Paste a GitHub link and find out.
+          </SectionHeading>
+          <p className="mt-9 text-center">
+            <StartLink className="min-h-13 px-7 text-lg" />
           </p>
         </div>
-
-        <InteractiveScannerDemo />
       </section>
 
-      {/* 14 Core Engines Matrix Section */}
-      <section id="engines" className="scroll-mt-20 py-20 border-t border-border/40 bg-surface/30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-          <div className="text-center space-y-3 max-w-3xl mx-auto">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 text-xs font-semibold border border-blue-500/20">
-              <Layers className="w-3.5 h-3.5" />
-              <span>Full-Stack Security Suite</span>
-            </div>
-            <h2 className="text-3xl sm:text-4xl font-extrabold text-foreground tracking-tight">
-              14 Specialized Scanning Engines
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              Every repository audit runs concurrently across 14 specialized static analysis and AST token engines, evaluating everything from code smells to container breakout vulnerabilities.
-            </p>
-          </div>
-
-          <EnginesShowcase />
-        </div>
-      </section>
-
-      {/* Architecture Pipeline Section */}
-      <section id="architecture" className="scroll-mt-20 py-20 border-t border-border/40">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-          <div className="text-center space-y-3 max-w-3xl mx-auto">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-500/10 text-purple-600 dark:text-purple-400 text-xs font-semibold border border-purple-500/20">
-              <Cpu className="w-3.5 h-3.5" />
-              <span>Under The Hood</span>
-            </div>
-            <h2 className="text-3xl sm:text-4xl font-extrabold text-foreground tracking-tight">
-              Monorepo AST & AI Orchestration Architecture
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              Built with Next.js 15, Tree-Sitter AST parsers, and Prisma ORM to deliver lightning-fast static analysis without heavy VM or JVM overhead.
-            </p>
-          </div>
-
-          <ArchitectureFlow />
-        </div>
-      </section>
-
-      {/* Comparison Matrix Section */}
-      <section id="comparison" className="scroll-mt-20 py-20 border-t border-border/40 bg-surface/30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-          <div className="text-center space-y-3 max-w-3xl mx-auto">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-semibold border border-emerald-500/20">
-              <ShieldAlert className="w-3.5 h-3.5" />
-              <span>Why Engineers Choose System Audit</span>
-            </div>
-            <h2 className="text-3xl sm:text-4xl font-extrabold text-foreground tracking-tight">
-              System Audit vs Legacy SAST & Linters
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              Don’t just get dumped with 500 unhelpful alert warnings. Get verified, context-aware unified diff patches ready to merge.
-            </p>
-          </div>
-
-          <LandingComparison />
-        </div>
-      </section>
-
-      {/* Multi-Format Export Showcase */}
-      <section className="py-20 border-t border-border/40">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-          <div className="text-center space-y-3 max-w-3xl mx-auto">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-foreground/10 text-foreground text-xs font-semibold border border-border">
-              <Download className="w-3.5 h-3.5" />
-              <span>Export Anywhere</span>
-            </div>
-            <h2 className="text-3xl sm:text-4xl font-extrabold text-foreground tracking-tight">
-              Multi-Format Enterprise Reporting Center
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              Seamlessly share audit outcomes with engineers, DevOps teams, compliance auditors, and executive leadership.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            <div className="p-6 rounded-2xl bg-surface border border-border space-y-3 hover:border-foreground/40 transition-colors">
-              <div className="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-500 flex items-center justify-center font-bold">
-                <FileCode2 className="w-5 h-5" />
-              </div>
-              <h4 className="text-base font-bold text-foreground">Interactive Standalone HTML</h4>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Self-contained HTML package with embedded code viewer, search filters, and collapsible remediation drawers.
-              </p>
-            </div>
-
-            <div className="p-6 rounded-2xl bg-surface border border-border space-y-3 hover:border-foreground/40 transition-colors">
-              <div className="w-10 h-10 rounded-xl bg-rose-500/10 text-rose-500 flex items-center justify-center font-bold">
-                <FileText className="w-5 h-5" />
-              </div>
-              <h4 className="text-base font-bold text-foreground">Executive Printable PDF</h4>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                High-resolution formatted summary with executive letter grade, OWASP score breakdowns, and compliance certificates.
-              </p>
-            </div>
-
-            <div className="p-6 rounded-2xl bg-surface border border-border space-y-3 hover:border-foreground/40 transition-colors">
-              <div className="w-10 h-10 rounded-xl bg-purple-500/10 text-purple-500 flex items-center justify-center font-bold">
-                <Zap className="w-5 h-5" />
-              </div>
-              <h4 className="text-base font-bold text-foreground">SARIF v2.1.0 (CI/CD)</h4>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Standard OASIS SARIF format natively ingested by GitHub Code Scanning, GitLab SAST, and Azure DevOps pipelines.
-              </p>
-            </div>
-
-            <div className="p-6 rounded-2xl bg-surface border border-border space-y-3 hover:border-foreground/40 transition-colors">
-              <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center font-bold">
-                <FileSpreadsheet className="w-5 h-5" />
-              </div>
-              <h4 className="text-base font-bold text-foreground">CSV &amp; Jira Data Feed</h4>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Tabular spreadsheet export designed for bulk issue imports, Jira tracking, and sprint vulnerability triage.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* FAQ Section */}
-      <section id="faq" className="scroll-mt-20 py-20 border-t border-border/40 bg-surface/30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-          <div className="text-center space-y-3 max-w-3xl mx-auto">
-            <h2 className="text-3xl sm:text-4xl font-extrabold text-foreground tracking-tight">
-              Frequently Asked Questions
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              Everything you need to know about System Audit, local LLM execution, and repository privacy.
-            </p>
-          </div>
-
-          <LandingFaq />
-        </div>
-      </section>
-
-      {/* Bottom CTA Banner */}
-      <section className="py-20 border-t border-border/40">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="relative rounded-3xl bg-foreground text-background p-8 sm:p-14 text-center space-y-6 overflow-hidden shadow-2xl">
-            {/* Background Glow */}
-            <div className="absolute top-0 right-0 w-80 h-80 bg-emerald-500/20 rounded-full blur-3xl pointer-events-none" />
-            <div className="absolute bottom-0 left-0 w-80 h-80 bg-blue-500/20 rounded-full blur-3xl pointer-events-none" />
-
-            <div className="relative z-10 space-y-4 max-w-2xl mx-auto">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-background/10 text-background text-xs font-semibold border border-background/20">
-                <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                <span>Zero Installation Required</span>
-              </div>
-              <h2 className="text-3xl sm:text-5xl font-black tracking-tight text-background">
-                Audit Your First Repository in Seconds
-              </h2>
-              <p className="text-xs sm:text-sm text-background/80 leading-relaxed">
-                Upload a zip archive or connect a Git repository to generate a full 14-engine diagnostic report with ready-to-merge unified diff patches.
-              </p>
-            </div>
-
-            <div className="relative z-10 flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
-              <Link
-                href="/scanner"
-                className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-background text-foreground font-bold text-sm hover:bg-background/90 transition-all flex items-center justify-center gap-2 shadow-lg"
-              >
-                <Terminal className="w-4 h-4" />
-                <span>Start Free Scan</span>
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-              <Link
-                href="/dashboard"
-                className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-background/10 hover:bg-background/20 text-background border border-background/20 font-semibold text-sm transition-colors"
-              >
-                Go to Dashboard
-              </Link>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Footer */}
-      <footer className="border-t border-border bg-surface py-12 text-xs text-muted-foreground">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-6">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-foreground text-background flex items-center justify-center font-bold shadow-sm">
-              <ShieldAlert className="w-4 h-4" />
-            </div>
-            <div>
-              <div className="font-bold text-foreground">System Audit Platform</div>
-              <div className="text-[10px] text-muted-foreground font-mono">
-                Commercial Static Analysis & AI Remediation
-              </div>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-6">
-            <a href="#simulator" className="hover:text-foreground transition-colors">
-              Sandbox
-            </a>
-            <a href="#engines" className="hover:text-foreground transition-colors">
-              14 Engines
-            </a>
-            <a href="#architecture" className="hover:text-foreground transition-colors">
-              Architecture
-            </a>
-            <Link href="/rules" className="hover:text-foreground transition-colors">
-              Rule Catalog
+      <footer className="pt-16 overflow-hidden">
+        <nav aria-label="Footer" className="max-w-6xl mx-auto px-4 sm:px-8 flex flex-wrap justify-center gap-x-8 text-base text-muted-foreground">
+          {[
+            ['Example report', '#example'],
+            ['What it checks', '/rules'],
+            ['Questions', '#questions'],
+            ['Sign in', '/login'],
+          ].map(([label, href]) => (
+            <Link key={label} href={href} className="min-h-11 flex items-center hover:text-foreground transition-colors">
+              {label}
             </Link>
-            <Link href="/dashboard" className="hover:text-foreground transition-colors">
-              Dashboard
-            </Link>
-          </div>
-
-          <div className="flex items-center gap-2 font-mono text-[11px]">
-            <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-            <span>All Engines Operational</span>
-          </div>
-        </div>
+          ))}
+        </nav>
+        <Appear>
+          <p aria-hidden className="-mb-[3vw] text-center font-display italic text-[21vw] leading-[1.05] whitespace-nowrap">
+            <Words text="System Audit" />
+          </p>
+        </Appear>
       </footer>
     </div>
   );

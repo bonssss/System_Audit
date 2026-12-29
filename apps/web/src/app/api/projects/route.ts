@@ -19,9 +19,10 @@ export async function GET() {
         _count: { select: { scans: true } },
         scans: {
           orderBy: { createdAt: 'desc' },
-          take: 1,
+          take: 2,
           include: {
             issues: {
+              where: { status: { in: ['OPEN', 'CONFIRMED'] } },
               select: { severity: true },
             },
           },
@@ -30,7 +31,7 @@ export async function GET() {
     });
 
     const formatted = projects.map((p) => {
-      const latestScan = p.scans[0];
+      const [latestScan, previousScan] = p.scans;
       const issues = latestScan?.issues || [];
       const criticalCount = issues.filter((i) => i.severity === 'CRITICAL').length;
       const highCount = issues.filter((i) => i.severity === 'HIGH').length;
@@ -44,12 +45,16 @@ export async function GET() {
         sourceType: p.sourceType,
         createdAt: p.createdAt.toISOString(),
         updatedAt: p.updatedAt.toISOString(),
+        latestScanId: latestScan?.id ?? null,
+        latestScanStatus: latestScan?.status ?? null,
+        previousScore: previousScan?.status === 'COMPLETED' ? previousScan.overallScore : null,
         lastScanDate: latestScan?.createdAt.toISOString() || null,
         latestScore: p.latestScore,
         latestGrade: p.latestGrade,
         scansCount: p._count.scans,
         criticalIssuesCount: criticalCount,
         highIssuesCount: highCount,
+        openIssuesCount: issues.length,
       };
     });
 

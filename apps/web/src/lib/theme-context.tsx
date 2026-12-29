@@ -16,7 +16,7 @@ const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 const THEME_STORAGE_KEY = 'ai_scanner_theme_preference';
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>('dark');
+  const [theme, setThemeState] = useState<Theme>('system');
   const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>('dark');
   const [mounted, setMounted] = useState(false);
 
@@ -26,10 +26,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       if (stored && (stored === 'light' || stored === 'dark' || stored === 'system')) {
         setThemeState(stored);
       } else {
-        setThemeState('dark');
+        setThemeState('system');
       }
     } catch {
-      setThemeState('dark');
+      setThemeState('system');
     }
     setMounted(true);
   }, []);

@@ -2,118 +2,47 @@
 
 import React from 'react';
 import { ArchitectureAnalysis } from '@ai-scanner/shared';
-import { Network, AlertOctagon, ArrowRight, ShieldAlert, Cpu } from 'lucide-react';
+import { panel } from '@/lib/ui';
+import { cn } from '@/lib/utils';
 
-interface ArchitectureGraphProps {
-  architecture: ArchitectureAnalysis;
-}
+const SHOWN = 15;
 
-export function ArchitectureGraph({ architecture }: ArchitectureGraphProps) {
-  const { nodes, edges, circularDependencies, layerViolations, packageCouplingScore, cohesionScore, totalNodes, totalEdges } = architecture;
+export function ArchitectureGraph({ architecture }: { architecture: ArchitectureAnalysis }) {
+  const { nodes, edges, circularDependencies, totalNodes, totalEdges } = architecture;
+  const fileCount = totalNodes ?? nodes.length;
+  const mostUsed = nodes.filter((n) => n.inDegree > 0).sort((a, b) => b.inDegree - a.inDegree).slice(0, SHOWN);
+  const highest = mostUsed[0]?.inDegree ?? 1;
 
   return (
-    <div className="space-y-6">
-      {/* Top Metric Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="clean-card p-5">
-          <div className="text-xs text-muted-foreground font-semibold uppercase">Total Modules / Nodes</div>
-          <div className="text-2xl font-bold text-foreground mt-1">{totalNodes ?? nodes.length}</div>
-        </div>
-
-        <div className="clean-card p-5">
-          <div className="text-xs text-muted-foreground font-semibold uppercase">Import Dependencies</div>
-          <div className="text-2xl font-bold text-foreground mt-1">{totalEdges ?? edges.length}</div>
-        </div>
-
-        <div className="clean-card p-5">
-          <div className="text-xs text-muted-foreground font-semibold uppercase">Circular Reference Loops</div>
-          <div className={`text-2xl font-bold mt-1 ${circularDependencies.length > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
-            {circularDependencies.length}
-          </div>
-        </div>
-
-        <div className="clean-card p-5">
-          <div className="text-xs text-muted-foreground font-semibold uppercase">Coupling Score</div>
-          <div className="text-2xl font-bold text-foreground mt-1">{packageCouplingScore}<span className="text-xs text-muted-foreground font-normal">/100</span></div>
-        </div>
-      </div>
-
-      {/* Circular Dependency Warning Callout */}
-      {circularDependencies.length > 0 && (
-        <div className="bg-rose-500/10 border border-rose-500/30 rounded-2xl p-5">
-          <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400 font-bold text-sm mb-3">
-            <AlertOctagon className="w-5 h-5" />
-            <span>Circular Dependencies Detected</span>
-          </div>
-          <div className="space-y-2">
-            {circularDependencies.map((cycle, idx) => (
-              <div key={idx} className="bg-background border border-rose-500/30 rounded-xl p-3 text-xs font-mono text-foreground flex items-center flex-wrap gap-2">
-                {cycle.map((nodePath, nIdx) => (
-                  <React.Fragment key={nIdx}>
-                    <span className="bg-rose-500/20 text-rose-600 dark:text-rose-300 px-2 py-0.5 rounded font-bold border border-rose-500/40">
-                      {nodePath.split(/[/\\]/).pop()}
-                    </span>
-                    {nIdx < cycle.length - 1 && <ArrowRight className="w-3.5 h-3.5 text-rose-500" />}
-                  </React.Fragment>
-                ))}
-              </div>
+    <div className={cn(panel, 'p-5 sm:p-7 space-y-6')}>
+      <p className="text-base text-muted-foreground">
+        {fileCount.toLocaleString()} {fileCount === 1 ? 'file' : 'files'} and {(totalEdges ?? edges.length).toLocaleString()}{' '}
+        {(totalEdges ?? edges.length) === 1 ? 'import' : 'imports'} between them.{' '}
+        {circularDependencies.length === 0
+          ? 'No files import each other in a circle.'
+          : `${circularDependencies.length} circle${circularDependencies.length === 1 ? '' : 's'} of files importing each other. They are listed under Findings.`}
+      </p>
+      {mostUsed.length > 0 && (
+        <div>
+          <h4 className="mb-1 text-base font-bold text-foreground">Most used files</h4>
+          <p className="mb-4 text-base text-muted-foreground">A mistake in one of these affects the most other files.</p>
+          <ul className="space-y-3">
+            {mostUsed.map((node) => (
+              <li key={node.id}>
+                <div className="mb-1 flex justify-between gap-4 text-sm">
+                  <span className="min-w-0 font-mono text-foreground break-all">{node.id}</span>
+                  <span className="flex-none text-muted-foreground">
+                    used by {node.inDegree} file{node.inDegree === 1 ? '' : 's'}
+                  </span>
+                </div>
+                <div className="h-1.5 rounded-full bg-secondary overflow-hidden">
+                  <div className="h-full rounded-full bg-primary" style={{ width: `${(node.inDegree / highest) * 100}%` }} />
+                </div>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
       )}
-
-      {/* Interactive Dependency Visual Grid */}
-      <div className="clean-card p-6">
-        <h3 className="text-sm font-semibold text-foreground mb-4 flex items-center gap-2">
-          <Network className="w-4 h-4 text-foreground" />
-          <span>Module Interaction & Coupling Graph</span>
-        </h3>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {nodes.map((node) => {
-            const outEdges = edges.filter((e) => e.source === node.id);
-            const hasCycle = edges.some((e) => e.source === node.id && e.isCircular);
-
-            return (
-              <div
-                key={node.id}
-                className={`bg-background border rounded-xl p-4 transition-all hover:border-foreground ${
-                  hasCycle ? 'border-rose-500/50' : 'border-border'
-                }`}
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <div className="font-mono text-xs font-bold text-foreground truncate">
-                    {node.label}
-                  </div>
-                  {hasCycle && (
-                    <span className="text-[10px] bg-rose-500/20 text-rose-600 dark:text-rose-400 px-1.5 py-0.5 rounded font-bold">
-                      Circular
-                    </span>
-                  )}
-                </div>
-
-                <div className="text-[11px] text-muted-foreground space-y-1">
-                  <div>Imports: <span className="text-foreground font-semibold">{node.outDegree} modules</span></div>
-                  <div>Imported by: <span className="text-foreground font-semibold">{node.inDegree} modules</span></div>
-                </div>
-
-                {outEdges.length > 0 && (
-                  <div className="mt-3 pt-2.5 border-t border-border flex flex-wrap gap-1">
-                    {outEdges.slice(0, 3).map((e, idx) => (
-                      <span key={idx} className="bg-muted text-[10px] text-muted-foreground px-1.5 py-0.5 rounded border border-border">
-                        ➔ {e.target.split(/[/\\]/).pop()}
-                      </span>
-                    ))}
-                    {outEdges.length > 3 && (
-                      <span className="text-[10px] text-muted-foreground">+{outEdges.length - 3} more</span>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
     </div>
   );
 }

@@ -1,163 +1,136 @@
 'use client';
 
-import React, { useEffect, useState, use } from 'react';
+import React, { use, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Header } from '@/components/layout/Header';
-import { UploadModal } from '@/components/scanner/UploadModal';
-import {
-  FolderGit2,
-  Calendar,
-  Clock,
-  ArrowLeft,
-  Play,
-  ArrowRight,
-  ShieldCheck,
-  Flame,
-  FileCode,
-} from 'lucide-react';
-import { getGradeBadge } from '@/lib/utils';
+import { useRouter } from 'next/navigation';
+import { ChevronRight } from 'lucide-react';
+import { ErrorNote, Loading } from '@/components/layout/Status';
+import { GradeTile } from '@/components/scanner/GradeTile';
+import { ScanAgainButton } from '@/components/scanner/ScanAgainButton';
+import { api } from '@/lib/api';
+import { page, pageTitle, panel, secondaryButton } from '@/lib/ui';
+import { cn } from '@/lib/utils';
+
+const STATUS: Record<string, string> = { FAILED: 'Failed', RUNNING: 'In progress', PENDING: 'Waiting to start' };
 
 export default function ProjectDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
+  const router = useRouter();
   const [project, setProject] = useState<any>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isUploadOpen, setIsUploadOpen] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [isConfirming, setIsConfirming] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
-  const fetchProject = async () => {
+  useEffect(() => {
+    api(`/api/projects/${id}`).then(setProject, (err) => setLoadError(err.message));
+  }, [id]);
+
+  const deleteProject = async () => {
+    setIsDeleting(true);
+    setActionError('');
     try {
-      const res = await fetch(`/api/projects/${id}`);
-      const data = await res.json();
-      if (data.success) setProject(data.data);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setIsLoading(false);
+      await api(`/api/projects/${id}`, { method: 'DELETE' });
+      router.push('/dashboard');
+    } catch (err: any) {
+      setActionError(`The project wasn't deleted. ${err.message}`);
+      setIsDeleting(false);
     }
   };
 
-  useEffect(() => {
-    fetchProject();
-  }, [id]);
-
-  if (isLoading) {
+  if (loadError) {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center min-h-[60vh] space-y-4">
-        <div className="w-10 h-10 border-4 border-foreground border-t-transparent rounded-full animate-spin" />
-      </div>
-    );
-  }
-
-  if (!project) {
-    return (
-      <div className="flex-1 p-8 text-center">
-        <h2 className="text-lg font-bold text-foreground">Project Not Found</h2>
-        <Link href="/projects" className="inline-block mt-4 text-foreground underline text-xs font-bold">
-          ← Return to Projects
+      <div className={cn(page, 'space-y-4')}>
+        <ErrorNote>This project can&apos;t be shown. {loadError}</ErrorNote>
+        <Link href="/dashboard" className={secondaryButton}>
+          See all projects
         </Link>
       </div>
     );
   }
+  if (!project) return <Loading label="Loading the project..." />;
 
   return (
-    <div className="flex-1 flex flex-col pb-16">
-      <Header
-        title={project.name}
-        subtitle={`Branch: ${project.defaultBranch} • Type: ${project.sourceType}`}
-        onOpenUpload={() => setIsUploadOpen(true)}
-      />
-
-      <div className="px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 space-y-6 max-w-7xl">
-        {/* Header Breadcrumb */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <Link
-              href="/projects"
-              className="p-2 rounded-xl bg-surface border border-border text-muted-foreground hover:text-foreground transition-colors flex-shrink-0"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </Link>
-            <div className="min-w-0">
-              <div className="text-xs text-muted-foreground font-mono truncate">Projects / {project.name}</div>
-              <h2 className="text-lg sm:text-xl font-extrabold text-foreground tracking-tight truncate">{project.name}</h2>
-            </div>
-          </div>
-
-          <button
-            onClick={() => setIsUploadOpen(true)}
-            className="flex items-center justify-center gap-2 bg-foreground text-background hover:opacity-90 text-xs font-bold px-4 py-2 rounded-xl transition-all shadow-sm flex-shrink-0 w-full sm:w-auto"
-          >
-            <Play className="w-3.5 h-3.5 fill-current" />
-            <span>Rescan Project</span>
-          </button>
+    <div className={cn(page, 'space-y-8')}>
+      <div className="flex flex-wrap items-end justify-between gap-5">
+        <div className="flex-1 basis-80 min-w-0">
+          <p className="mb-2 text-base text-muted-foreground break-all">{project.repositoryUrl || 'Uploaded code'}</p>
+          <h1 className={cn(pageTitle, 'break-words')}>{project.name}</h1>
         </div>
-
-        {/* Scan History Table */}
-        <div className="clean-card rounded-2xl shadow-sm overflow-hidden">
-          <div className="p-5 border-b border-border">
-            <h3 className="text-base font-bold text-foreground">Scan History & Audit Logs</h3>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-foreground">
-              <thead className="bg-muted/40 text-[11px] uppercase tracking-wider text-muted-foreground border-b border-border">
-                <tr>
-                  <th className="py-3 px-5 font-semibold">Scan Date</th>
-                  <th className="py-3 px-5 font-semibold">Health Grade</th>
-                  <th className="py-3 px-5 font-semibold">Overall Score</th>
-                  <th className="py-3 px-5 font-semibold">Findings</th>
-                  <th className="py-3 px-5 font-semibold">Duration</th>
-                  <th className="py-3 px-5 text-right font-semibold">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {project.scans.map((scan: any) => {
-                  // Unfinished scans still carry the database default scores of 100
-                  const isCompleted = scan.status === 'COMPLETED';
-                  const gradeBadge = getGradeBadge(isCompleted ? scan.grade : null);
-
-                  return (
-                    <tr key={scan.id} className="hover:bg-surface-hover/80 transition-colors">
-                      <td className="py-4 px-5 font-mono text-[11px] text-muted-foreground">
-                        {new Date(scan.createdAt).toLocaleString()}
-                      </td>
-
-                      <td className="py-4 px-5">
-                        <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${gradeBadge}`}>
-                          {isCompleted ? `GRADE ${scan.grade}` : scan.status}
-                        </span>
-                      </td>
-
-                      <td className="py-4 px-5 font-bold text-foreground">
-                        {isCompleted ? `${scan.overallScore} / 100` : '—'}
-                      </td>
-
-                      <td className="py-4 px-5 font-mono text-muted-foreground">
-                        {scan._count.issues} detected
-                      </td>
-
-                      <td className="py-4 px-5 font-mono text-muted-foreground text-[11px]">
-                        {scan.durationMs}ms
-                      </td>
-
-                      <td className="py-4 px-5 text-right">
-                        <Link
-                          href={`/scans/${scan.id}`}
-                          className="inline-flex items-center gap-1 bg-muted hover:bg-foreground hover:text-background text-foreground border border-border px-3 py-1.5 rounded-lg text-xs font-semibold transition-all"
-                        >
-                          <span>Open Audit</span>
-                          <ArrowRight className="w-3.5 h-3.5" />
-                        </Link>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <ScanAgainButton project={project} onError={setActionError} />
       </div>
 
-      <UploadModal isOpen={isUploadOpen} onClose={() => setIsUploadOpen(false)} onScanStarted={fetchProject} />
+      {actionError && <ErrorNote>{actionError}</ErrorNote>}
+
+      <section className="space-y-3">
+        <h2 className="font-display text-3xl leading-tight text-foreground">Scans</h2>
+        {project.scans.length === 0 ? (
+          <p className={cn(panel, 'p-8 text-base text-muted-foreground')}>No scans yet.</p>
+        ) : (
+          <ul className={cn(panel, 'overflow-hidden divide-y divide-border')}>
+            {project.scans.map((scan: any) => {
+              // Unfinished scans still carry the database default scores of 100
+              const isCompleted = scan.status === 'COMPLETED';
+              return (
+                <li key={scan.id}>
+                  <Link href={`/scans/${scan.id}`} className="p-4 sm:p-5 flex items-center gap-4 sm:gap-5 hover:bg-surface-hover transition-colors">
+                    <GradeTile grade={isCompleted ? scan.grade : null} />
+                    <span className="flex-1 min-w-0 grid sm:grid-cols-[1fr_1fr] items-center gap-x-6 gap-y-1">
+                      <span>
+                        <span className="block text-base font-semibold text-foreground">
+                          {new Date(scan.createdAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
+                        </span>
+                        <span className="block text-base text-muted-foreground">
+                          {isCompleted
+                            ? `${scan._count.issues} finding${scan._count.issues === 1 ? '' : 's'}`
+                            : STATUS[scan.status] ?? scan.status}
+                        </span>
+                      </span>
+                      {isCompleted && (
+                        <span className="flex items-center gap-3 text-base text-foreground">
+                          <span aria-hidden className="flex-1 h-2 rounded-full bg-secondary overflow-hidden">
+                            <span className="block h-full rounded-full bg-brand" style={{ width: `${scan.overallScore}%` }} />
+                          </span>
+                          <span className="w-8 text-right font-semibold">
+                            {scan.overallScore}
+                            <span className="sr-only"> out of 100</span>
+                          </span>
+                        </span>
+                      )}
+                    </span>
+                    <ChevronRight aria-hidden className="w-5 h-5 flex-none text-muted-foreground" />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      <section className="pt-6 border-t border-border">
+        {isConfirming ? (
+          <div role="group" aria-label="Confirm deletion" className="flex flex-wrap items-center gap-3">
+            <p className="basis-full text-base text-foreground">
+              Delete {project.name} and all its scans? This can&apos;t be undone.
+            </p>
+            <button
+              type="button"
+              onClick={deleteProject}
+              disabled={isDeleting}
+              className="min-h-11 px-5 rounded-full bg-rose-700 text-white text-sm font-semibold hover:bg-rose-800 disabled:opacity-50 transition-colors"
+            >
+              {isDeleting ? 'Deleting...' : 'Delete project'}
+            </button>
+            <button type="button" autoFocus onClick={() => setIsConfirming(false)} disabled={isDeleting} className={secondaryButton}>
+              Keep it
+            </button>
+          </div>
+        ) : (
+          <button type="button" onClick={() => setIsConfirming(true)} className={cn(secondaryButton, 'text-rose-700 dark:text-rose-400')}>
+            Delete project
+          </button>
+        )}
+      </section>
     </div>
   );
 }
