@@ -1,23 +1,33 @@
 # System Audit
 
+[![CI](https://github.com/bonssss/System_Audit/actions/workflows/ci.yml/badge.svg)](https://github.com/bonssss/System_Audit/actions/workflows/ci.yml)
+
 Scans a project for security problems, risky packages and messy code, and gives you a short list of what to fix first.
 
-Built with Next.js 15, TypeScript, Tailwind CSS, Prisma and PostgreSQL. The scanner is rule based: it reads your code as text and never runs it.
+**Live site:** https://system-audit-web.vercel.app
+
+![The System Audit home page](docs/images/home.webp)
 
 ## What it does
 
 - **Scans** a public GitHub repository, a `.zip` file or a single pasted file.
-- **Finds** 38 kinds of problem: injection, secrets in code, weak cryptography, packages with known vulnerabilities, slow queries, circular imports, unsafe Docker and Kubernetes settings, duplicate and dead code, and more. The full list is on the Checks page.
+- **Finds** 38 kinds of problem, from SQL injection and secrets in code to slow queries, circular imports and unsafe Docker settings. See [all checks](docs/checks.md).
 - **Explains** each one: why it matters and how to fix it, most serious first.
-- **Tracks** progress: a dashboard with scores, trends and open problems. Mark a finding "Not a problem" and later scans remember it.
-- **Exports** a report as HTML, printable HTML (for PDF), JSON or CSV.
+- **Tracks** progress with scores, trends and open problems. False alarms you dismiss stay dismissed in later scans.
+- **Exports** reports as HTML, printable HTML (for PDF), CSV or JSON.
+
+| Scan results | Dashboard |
+| :---: | :---: |
+| ![Scan results, with the most serious problem opened](docs/images/scan.webp) | ![Dashboard with scores and trends](docs/images/dashboard.webp) |
+
+The scanner is rule based. It reads your code as text and never runs it.
 
 ### Limits
 
-- Rules can miss problems and raise false alarms. A clean scan is not proof that a project is secure.
-- The built-in list of vulnerable packages is short (7 entries for 6 packages). Run `npm audit` or similar as well.
-- Files over 1 MB are skipped, and at most 5,000 findings are kept per scan. The scan page says so when that happens.
-- GitLab links are accepted, but GitLab currently refuses the download.
+- It can miss problems and raise false alarms. A clean scan is not proof that a project is secure.
+- The built-in list of vulnerable packages is short: 7 entries for 6 packages. Run `npm audit` or similar as well.
+- GitHub repositories must be public and use a branch named `main`, `master`, `trunk` or `develop`. GitLab links currently fail, because GitLab refuses the download.
+- There is no "forgot password" email yet.
 
 ## Run it locally
 
@@ -47,35 +57,32 @@ cp .env.example .env    # then set JWT_SECRET and POSTGRES_PASSWORD
 docker compose up --build
 ```
 
-This starts the app and its own PostgreSQL database, and creates the tables.
+This starts the app and its own PostgreSQL database, and creates the tables. For Vercel, production settings and troubleshooting, see [Deployment](docs/deployment.md).
 
-## Deploy
+## Documentation
 
-Vercel deploys `main`. Set `DATABASE_URL` and `JWT_SECRET` in the project's environment variables. Two things to know:
+| Page | For |
+| :--- | :--- |
+| [User guide](docs/user-guide.md) | Scanning a project and working through the results |
+| [Checks and scoring](docs/checks.md) | What is checked, how scores are calculated, and scan limits |
+| [Architecture](docs/architecture.md) | How the parts fit together, a scan step by step, and the data model |
+| [API](docs/api.md) | The requests behind the site |
+| [Deployment](docs/deployment.md) | Vercel, Docker, database changes and troubleshooting |
+| [Security](docs/security.md) | What protects accounts and data, and the known gaps |
+| [Development](docs/development.md) | Tests, adding a check and conventions |
 
-- **Database changes are manual.** After a change to `schema.prisma`, run `prisma db push` with the production `DATABASE_URL`. Stop if Prisma warns about data loss.
-- **Uploads are limited to 4 MB there**, because Vercel refuses larger requests. Larger projects can be scanned from their GitHub link.
+## Built with
 
-Visits are counted with Vercel Analytics and Statcounter (`apps/web/src/app/layout.tsx`). Remove them there if you run your own copy.
-
-## Accounts
-
-New accounts are always `DEVELOPER` and see only their own projects. An `ADMIN` can open every project they have a link to. To make someone an admin, change `role` in the `User` table, for example with `npx prisma studio --schema=apps/web/prisma/schema.prisma`.
-
-There is no "forgot password" email yet.
-
-## Code layout
+Next.js 15, React 19, TypeScript, Tailwind CSS, Prisma and PostgreSQL.
 
 ```
 apps/web                 Next.js app: pages, API routes and the Prisma schema
 packages/scanner-core    Runs a scan and combines the results
 packages/security        Vulnerability, secret, Docker and Kubernetes detectors
 packages/parser          Line counts, code structure and complexity
-packages/reports         HTML, printable, JSON and CSV reports
+packages/reports         HTML, printable, CSV and JSON reports
 packages/shared          Types, rules and scoring
 ```
-
-## Commands
 
 | Command | What it does |
 | :--- | :--- |
@@ -85,8 +92,10 @@ packages/shared          Types, rules and scoring
 | `npm test` | Runs all tests (no database needed) |
 | `npm run lint` | Runs ESLint |
 
-GitHub Actions runs the type check, lint, tests, build, a sign-in smoke test and `npm audit` on every pull request and on `main`. After each production deployment, `production-check.yml` confirms that the live site responds and its `JWT_SECRET` is valid.
+## Privacy
+
+Source files are not stored, but the lines quoted by findings are. Visits are counted with Vercel Analytics and Statcounter. If you run your own copy, remove or replace both in `apps/web/src/app/layout.tsx`.
 
 ## License
 
-MIT
+MIT. The cloud photos and the headline font have [their](apps/web/public/sky/CREDITS.md) [own](apps/web/src/app/fonts/OFL.txt) licences.
