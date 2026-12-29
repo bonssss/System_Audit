@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
+import type { Issue } from '@prisma/client';
 import { db } from '@/lib/db';
 import { getCurrentUser } from '@/lib/auth';
+import { SEVERITIES } from '@ai-scanner/shared';
+
+const MAX_ISSUES = 100;
 
 export async function GET(req: NextRequest) {
   try {
@@ -22,15 +26,23 @@ export async function GET(req: NextRequest) {
     };
 
     if (scanId) where.scanId = scanId;
-    if (severity && severity !== 'ALL') where.severity = severity;
     if (category && category !== 'ALL') where.category = category;
     if (status && status !== 'ALL') where.status = status;
 
-    const issues = await db.issue.findMany({
-      where,
-      orderBy: [{ severity: 'asc' }, { createdAt: 'desc' }],
-      take: 100,
-    });
+    // Severity is text, so the database cannot order by it. Filling the page one severity
+    // at a time keeps the limit from cutting off the more severe issues.
+    const severities = severity && severity !== 'ALL' ? [severity] : SEVERITIES;
+    const issues: Issue[] = [];
+    for (const level of severities) {
+      if (issues.length >= MAX_ISSUES) break;
+      issues.push(
+        ...(await db.issue.findMany({
+          where: { ...where, severity: level },
+          orderBy: { createdAt: 'desc' },
+          take: MAX_ISSUES - issues.length,
+        }))
+      );
+    }
 
     const formatted = issues.map((i) => ({
       ...i,

@@ -1,4 +1,4 @@
-import { ScanResult } from '@ai-scanner/shared';
+import { compareSeverity, ScanResult } from '@ai-scanner/shared';
 import { escapeHtml } from './escape';
 
 export function generatePrintablePdfHtml(scan: ScanResult, projectName: string = 'System Audit'): string {
@@ -68,7 +68,7 @@ export function generatePrintablePdfHtml(scan: ScanResult, projectName: string =
       </tr>
     </thead>
     <tbody>
-      ${scan.issues.slice(0, 30).map((iss) => `
+      ${[...scan.issues].sort(compareSeverity).slice(0, 30).map((iss) => `
         <tr>
           <td><span class="badge badge-${escapeHtml(iss.severity)}">${escapeHtml(iss.severity)}</span></td>
           <td><strong>${escapeHtml(iss.title)}</strong><br><span style="color: #4b5563; font-size: 8pt">${escapeHtml(iss.description.substring(0, 100))}...</span></td>

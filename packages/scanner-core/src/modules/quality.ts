@@ -9,14 +9,105 @@ export interface QualityAnalysisResult {
   deadCodeInstances: number;
 }
 
+/**
+ * Returns the index of the statement made unreachable by a return or throw on the given
+ * line, or null. A statement continued on later lines does not count as finished.
+ */
+function findUnreachableLine(lines: string[], index: number): number | null {
+  const statement = lines[index].trim().replace(/\s*(?:\/\/|#).*$/, '');
+  if (!/^(?:return|throw|raise)\b/.test(statement)) return null;
+
+  const opened = (statement.match(/[([{]/g) || []).length;
+  const closed = (statement.match(/[)\]}]/g) || []).length;
+  const hasOpenTemplate = (statement.match(/`/g) || []).length % 2 === 1;
+  if (opened !== closed || hasOpenTemplate || /[-,+*/%&|?:=<>.\\]$/.test(statement)) return null;
+
+  let next = index + 1;
+  while (next < lines.length && !lines[next].trim()) next++;
+  if (next >= lines.length) return null;
+
+  // At another indentation it belongs to a different block, such as after an if without braces
+  const indentOf = (line: string) => line.match(/^\s*/)![0];
+  if (indentOf(lines[next]) !== indentOf(lines[index])) return null;
+
+  // Closing tokens, comments, continued expressions, other branches and hoisted functions
+  const isReachable = /^(?:[)\]}.?:&|+*/,#<-]|(?:case|default|else|elif|except|catch|finally|end)\b|(?:async\s+)?function\b)/;
+  return isReachable.test(lines[next].trim()) ? null : next;
+}
+
+const DUPLICATE_MIN_LINES = 6;
+const DUPLICATE_MIN_CHARS = 50;
+
+interface CodeBlock {
+  path: string;
+  startLine: number;
+  endLine: number;
+}
+
+/** Finds repeated blocks, reporting each copy once at its full length. Blank and comment lines are ignored. */
+function findDuplicateBlocks(files: ProjectFileEntry[]): { original: CodeBlock; copy: CodeBlock; lineCount: number }[] {
+  type CodeLine = { text: string; number: number };
+  const duplicates: { original: CodeBlock; copy: CodeBlock; lineCount: number }[] = [];
+  const firstSeen = new Map<string, { path: string; code: CodeLine[]; index: number }>();
+
+  const toBlock = (path: string, code: CodeLine[], start: number, length: number): CodeBlock => ({
+    path,
+    startLine: code[start].number,
+    endLine: code[start + length - 1].number,
+  });
+
+  for (const file of files) {
+    const code = file.content
+      .split(/\r?\n/)
+      .map((line, i) => ({ text: line.trim(), number: i + 1 }))
+      .filter(({ text }) => text && !/^(?:\/\/|\/\*|\*)/.test(text));
+    let reportedUntil = 0;
+
+    for (let i = 0; i + DUPLICATE_MIN_LINES <= code.length; i++) {
+      const key = code
+        .slice(i, i + DUPLICATE_MIN_LINES)
+        .map(({ text }) => text)
+        .join('\n');
+      if (key.length <= DUPLICATE_MIN_CHARS) continue;
+
+      const original = firstSeen.get(key);
+      if (!original) {
+        firstSeen.set(key, { path: file.path, code, index: i });
+        continue;
+      }
+      if (i < reportedUntil) continue;
+
+      // Within one file, a block must not be compared with itself
+      const maxLength = original.code === code ? i - original.index : Infinity;
+      if (maxLength < DUPLICATE_MIN_LINES) continue;
+
+      let length = DUPLICATE_MIN_LINES;
+      while (
+        length < maxLength &&
+        i + length < code.length &&
+        original.index + length < original.code.length &&
+        code[i + length].text === original.code[original.index + length].text
+      ) {
+        length++;
+      }
+
+      duplicates.push({
+        original: toBlock(original.path, original.code, original.index, length),
+        copy: toBlock(file.path, code, i, length),
+        lineCount: length,
+      });
+      reportedUntil = i + length;
+    }
+  }
+
+  return duplicates;
+}
+
 export function analyzeCodeQuality(files: ProjectFileEntry[]): QualityAnalysisResult {
   const issues: ScanIssue[] = [];
   let deadCodeInstances = 0;
 
-  // Track code blocks for duplication detection (block size = 6 lines)
-  const blockHashMap = new Map<string, { path: string; line: number }[]>();
   let totalComparedLines = 0;
-  let duplicateLines = 0;
 
   for (const file of files) {
     if (file.path.endsWith('.json') || file.path.endsWith('.lock') || file.path.endsWith('.md')) {
@@ -69,22 +160,20 @@ export function analyzeCodeQuality(files: ProjectFileEntry[]): QualityAnalysisRe
       const trimmed = line.trim();
 
       // Dead code: statement directly after return/throw
-      if (/^(?:return|throw\s+new)\b/.test(trimmed) && i + 1 < lines.length) {
-        const nextLine = lines[i + 1].trim();
-        if (nextLine && !nextLine.startsWith('}') && !nextLine.startsWith('//') && !nextLine.startsWith('case ') && !nextLine.startsWith('default:')) {
-          deadCodeInstances++;
-          issues.push({
-            id: `qual-deadcode-${file.path}-${lineNum}`,
-            ruleId: 'QUAL-DEADCODE-001',
-            title: 'Unreachable Statement After Return / Throw',
-            description: `Code following return or throw statement at line ${lineNum} is unreachable.`,
-            category: 'CODE_QUALITY',
-            severity: 'LOW',
-            location: { filePath: file.path, startLine: lineNum + 1, endLine: lineNum + 1, snippet: nextLine },
-            status: 'OPEN',
-            createdAt: new Date().toISOString(),
-          });
-        }
+      const unreachable = findUnreachableLine(lines, i);
+      if (unreachable !== null) {
+        deadCodeInstances++;
+        issues.push({
+          id: `qual-deadcode-${file.path}-${lineNum}`,
+          ruleId: 'QUAL-DEADCODE-001',
+          title: 'Unreachable Statement After Return / Throw',
+          description: `Code following return or throw statement at line ${lineNum} is unreachable.`,
+          category: 'CODE_QUALITY',
+          severity: 'LOW',
+          location: { filePath: file.path, startLine: unreachable + 1, endLine: unreachable + 1, snippet: lines[unreachable].trim() },
+          status: 'OPEN',
+          createdAt: new Date().toISOString(),
+        });
       }
 
       // Magic numbers
@@ -129,45 +218,25 @@ export function analyzeCodeQuality(files: ProjectFileEntry[]): QualityAnalysisRe
         });
       }
     }
-
-    // 3. Duplication check (6-line sliding window)
-    const windowSize = 6;
-    if (lines.length >= windowSize) {
-      for (let i = 0; i <= lines.length - windowSize; i++) {
-        const chunk = lines
-          .slice(i, i + windowSize)
-          .map((l) => l.trim())
-          .filter((l) => l.length > 0 && !l.startsWith('//') && !l.startsWith('/*'))
-          .join('\n');
-
-        if (chunk.length > 50) {
-          const key = chunk;
-          const existing = blockHashMap.get(key) || [];
-          existing.push({ path: file.path, line: i + 1 });
-          blockHashMap.set(key, existing);
-        }
-      }
-    }
   }
 
-  // Aggregate duplicates
-  for (const [_, matches] of blockHashMap.entries()) {
-    if (matches.length > 1) {
-      const primary = matches[0];
-      const dup = matches[1];
-      duplicateLines += 6;
-      issues.push({
-        id: `qual-dup-${primary.path}-${primary.line}`,
-        ruleId: 'QUAL-DUP-001',
-        title: `Duplicate Code Block Detected (${matches.length} occurrences)`,
-        description: `Identical block of code found in \`${primary.path}:${primary.line}\` and \`${dup.path}:${dup.line}\`.`,
-        category: 'CODE_QUALITY',
-        severity: 'MEDIUM',
-        location: { filePath: primary.path, startLine: primary.line, endLine: primary.line + 6 },
-        status: 'OPEN',
-        createdAt: new Date().toISOString(),
-      });
-    }
+  const duplicates = findDuplicateBlocks(
+    files.filter((f) => !f.path.endsWith('.json') && !f.path.endsWith('.lock') && !f.path.endsWith('.md'))
+  );
+  let duplicateLines = 0;
+  for (const { original, copy, lineCount } of duplicates) {
+    duplicateLines += lineCount;
+    issues.push({
+      id: `qual-dup-${copy.path}-${copy.startLine}`,
+      ruleId: 'QUAL-DUP-001',
+      title: `Duplicate Code Block Detected (${lineCount} lines)`,
+      description: `This block repeats the code at \`${original.path}:${original.startLine}\`.`,
+      category: 'CODE_QUALITY',
+      severity: 'MEDIUM',
+      location: { filePath: copy.path, startLine: copy.startLine, endLine: copy.endLine },
+      status: 'OPEN',
+      createdAt: new Date().toISOString(),
+    });
   }
 
   const duplicatePercentage = totalComparedLines > 0 ? Math.min(100, Math.round((duplicateLines / totalComparedLines) * 100)) : 0;

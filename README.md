@@ -153,6 +153,7 @@ To create your account, navigate to `/register` or click **"Register"** in the t
 | `npm run dev` | Starts Next.js development server at `localhost:3000` |
 | `npm run build` | Builds optimized production bundle across all workspaces |
 | `npm run start` | Runs production server |
+| `npm test` | Runs the automated tests in every workspace (no database needed) |
 | `npm run lint` | Runs ESLint type checks and code validation |
 
 ---

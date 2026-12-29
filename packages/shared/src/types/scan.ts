@@ -1,6 +1,18 @@
 import { z } from 'zod';
 
-export type Severity = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW' | 'INFO';
+/** Most severe first */
+export const SEVERITIES = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'] as const;
+
+export type Severity = (typeof SEVERITIES)[number];
+
+/** Sort comparator that puts the most severe first; the names do not sort alphabetically */
+export function compareSeverity(a: { severity: string }, b: { severity: string }): number {
+  const rank = ({ severity }: { severity: string }) => {
+    const index = SEVERITIES.indexOf(severity as Severity);
+    return index === -1 ? SEVERITIES.length : index;
+  };
+  return rank(a) - rank(b);
+}
 
 export type IssueCategory =
   | 'SECURITY'

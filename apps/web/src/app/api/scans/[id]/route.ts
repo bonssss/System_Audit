@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { canAccessProject, getCurrentUser } from '@/lib/auth';
+import { compareSeverity } from '@ai-scanner/shared';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -19,7 +20,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       },
       dependencies: true,
       issues: {
-        orderBy: [{ severity: 'asc' as const }, { createdAt: 'desc' as const }],
+        orderBy: { createdAt: 'desc' as const },
       },
       files: true,
       reports: {
@@ -50,7 +51,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     }
 
     // Parse remediationJson and vulnerabilitiesJson safely
-    const formattedIssues = scan.issues.map((i) => {
+    const formattedIssues = [...scan.issues].sort(compareSeverity).map((i) => {
       let remediation = null;
       if (i.remediationJson) {
         try {

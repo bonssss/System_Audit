@@ -13,9 +13,10 @@
     "start": "npm run start --workspace=apps/web",
     "postinstall": "npm run prisma:generate --workspace=@ai-scanner/web",
     "lint": "npm run lint --workspaces",
-    "test": "npm run test --workspaces"
+    "test": "npm run test --workspaces --if-present"
   },
   "devDependencies": {
+    "tsx": "^4.19.2",
     "typescript": "^5.7.2"
   },
   "overrides": {
