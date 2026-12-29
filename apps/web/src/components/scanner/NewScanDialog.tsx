@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { FileArchive, X } from 'lucide-react';
+import { ScanSweep } from '@/components/heat/ScanSweep';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { field, primaryButton, secondaryButton } from '@/lib/ui';
@@ -94,7 +95,9 @@ export function NewScanDialog({ isOpen, onClose, projectId }: NewScanDialogProps
           </button>
         </div>
 
-        <div>
+        {isScanning && <ScanSweep />}
+
+        <div className={cn(isScanning && 'hidden')}>
           <label htmlFor="scan-url" className="block mb-1.5 text-sm font-semibold">
             Public GitHub link
           </label>
@@ -126,7 +129,8 @@ export function NewScanDialog({ isOpen, onClose, projectId }: NewScanDialogProps
           }}
           className={cn(
             'min-h-32 p-5 flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed text-center cursor-pointer transition-colors focus-within:border-primary',
-            isDragging || file ? 'border-primary bg-primary/5' : 'border-border hover:border-muted-foreground'
+            isDragging || file ? 'border-primary bg-surface-hover' : 'border-border hover:border-muted-foreground',
+            isScanning && 'hidden'
           )}
         >
           <FileArchive aria-hidden className="w-6 h-6 text-muted-foreground" />
@@ -143,7 +147,7 @@ export function NewScanDialog({ isOpen, onClose, projectId }: NewScanDialogProps
           />
         </label>
 
-        {!projectId && (
+        {!projectId && !isScanning && (
           <div>
             <label htmlFor="scan-name" className="block mb-1.5 text-sm font-semibold">
               Name <span className="font-normal text-muted-foreground">(optional)</span>

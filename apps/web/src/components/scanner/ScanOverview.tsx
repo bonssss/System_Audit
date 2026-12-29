@@ -69,7 +69,7 @@ export function ScanOverview({ scores, hasCritical, statistics, languages, archi
               </div>
               <div className="h-2 rounded-full bg-secondary overflow-hidden">
                 <div
-                  className={`h-full rounded-full ${value < 40 ? 'bg-rose-600' : value < 70 ? 'bg-amber-600' : 'bg-foreground'}`}
+                  className={`h-full rounded-full ${value < 40 ? 'bg-[#f0321a]' : value < 70 ? 'bg-[#ff8a1a]' : 'bg-[#7d5cc4]'}`}
                   style={{ width: `${value}%` }}
                 />
               </div>

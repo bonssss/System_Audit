@@ -28,7 +28,7 @@ export function getSeverityColor(severity: string) {
       return {
         bg: 'bg-amber-50 dark:bg-amber-500/10',
         border: 'border-amber-200 dark:border-amber-500/30',
-        text: 'text-amber-800 dark:text-amber-400',
+        text: 'text-orange-800 dark:text-orange-400',
         badge: 'bg-amber-100 text-amber-900 border-amber-200 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-500/40',
         hex: '#f97316',
       };

@@ -1,9 +1,9 @@
 import React from 'react';
 import Link from 'next/link';
-import { LandingNavActions, LandingStartLink } from '@/components/landing/LandingActions';
+import { CheckWall } from '@/components/landing/CheckWall';
+import { LandingStartLink } from '@/components/landing/LandingActions';
 import { LandingExample } from '@/components/landing/LandingExample';
-import { Brand } from '@/components/layout/Brand';
-import { ThemeToggle } from '@/components/layout/ThemeToggle';
+import { LandingHero } from '@/components/landing/LandingHero';
 import { listChecks } from '@/lib/finding-text';
 
 const ANSWERS = [
@@ -24,69 +24,62 @@ const ANSWERS = [
   },
 ];
 
+const BANDS = ['bg-[#3b2280] h-3', 'bg-[#8b1f6e] h-5', 'bg-[#d62a4f] h-8', 'bg-[#ff5a26] h-12', 'bg-[#ff9a1f] h-16'];
+
 export default function LandingPage() {
+  const checks = listChecks().flatMap((area) => area.checks.map((c) => c.title));
+  const titles = [...new Set(checks)];
+
   return (
-    <>
-      <div className="bg-primary text-primary-foreground pb-56 sm:pb-64">
-        <header className="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-4 [&_a_span>span]:bg-white [&_a_span>span]:text-[#2447f0]">
-          <Link href="/" className="focus-visible:outline-white">
-            <Brand />
-          </Link>
-          <div className="flex items-center gap-1">
-            <ThemeToggle className="text-white hover:bg-white/15 focus-visible:outline-white" />
-            <LandingNavActions />
+    // The heat picture needs the dark, so this page looks the same in both themes
+    <div className="dark bg-background text-foreground [color-scheme:dark]">
+      <LandingHero />
+
+      <section className="px-4 sm:px-10 py-20 sm:py-32">
+        <div className="max-w-6xl mx-auto grid lg:grid-cols-[minmax(0,2fr)_minmax(0,5fr)] gap-10 lg:gap-16">
+          <div className="lg:sticky lg:top-16 self-start">
+            <h2 className="font-display text-4xl sm:text-5xl leading-[0.95] text-balance">Then you get a short list.</h2>
+            <p className="mt-5 text-lg text-muted-foreground">
+              This is an example report for a small shop. Open a problem, then mark it as fixed.
+            </p>
           </div>
-        </header>
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-14 sm:pt-24">
-          <h1 className="max-w-4xl text-5xl sm:text-7xl lg:text-8xl font-bold tracking-tighter leading-[0.98] text-balance">
-            Know what to fix before you ship.
-          </h1>
-          <p className="mt-6 sm:mt-8 max-w-2xl text-lg sm:text-xl">
-            Give it a GitHub link or a .zip. You get a short list of security problems, risky packages and messy code, with the most
-            serious first and how to fix each one.
-          </p>
-          <div className="mt-8 sm:mt-10">
-            <LandingStartLink />
-          </div>
+          <LandingExample />
         </div>
-      </div>
+      </section>
 
-      <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 -mt-40 sm:-mt-44">
-        <LandingExample />
-      </div>
-
-      <section className="w-full max-w-6xl mx-auto px-4 sm:px-6 pt-24 sm:pt-36">
-        <h2 className="mb-10 text-3xl sm:text-5xl font-bold tracking-tight text-foreground">What it looks for</h2>
-        <dl className="border-t border-border divide-y divide-border">
-          {listChecks().map((area) => (
-            <div key={area.title} className="py-6 grid md:grid-cols-[1fr_2fr] gap-x-10 gap-y-2">
-              <dt className="text-xl font-bold text-foreground">{area.title}</dt>
-              <dd className="text-lg text-muted-foreground">
-                {area.checks.slice(0, 3).map((c) => c.title).join('. ')}.
-              </dd>
-            </div>
-          ))}
-        </dl>
-        <Link href="/rules" className="mt-6 inline-flex items-center min-h-11 text-lg font-semibold text-foreground underline underline-offset-4">
-          See every check
+      <section className="py-20 sm:py-32">
+        <h2 className="mb-10 sm:mb-14 px-4 sm:px-10 text-xl sm:text-2xl font-semibold">{checks.length} kinds of problem it looks for</h2>
+        <CheckWall titles={titles} />
+        <Link
+          href="/rules"
+          className="mt-10 mx-4 sm:mx-10 inline-flex items-center min-h-11 text-lg font-semibold underline underline-offset-8 decoration-[#ffd447] decoration-2"
+        >
+          See why each one matters
         </Link>
       </section>
 
-      <section className="w-full max-w-6xl mx-auto px-4 sm:px-6 py-24 sm:py-36 grid md:grid-cols-3 gap-10 md:gap-14">
+      <section className="max-w-7xl mx-auto px-4 sm:px-10 py-20 sm:py-32">
         {ANSWERS.map(({ question, answer }) => (
-          <div key={question}>
-            <h2 className="mb-3 text-2xl font-bold tracking-tight text-foreground">{question}</h2>
+          <div key={question} className="py-8 sm:py-10 border-t border-border grid md:grid-cols-2 gap-x-12 gap-y-3">
+            <h2 className="font-display text-3xl sm:text-4xl leading-none">{question}</h2>
             <p className="text-lg text-muted-foreground">{answer}</p>
           </div>
         ))}
       </section>
 
-      <footer className="bg-primary text-primary-foreground">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-14 sm:py-20 flex flex-wrap items-center justify-between gap-8">
-          <p className="text-3xl sm:text-5xl font-bold tracking-tight">Try it on your project.</p>
-          <LandingStartLink />
+      <footer>
+        {BANDS.map((band) => (
+          <div key={band} className={band} />
+        ))}
+        <div className="bg-[#ffd447] text-[#160b22] px-4 sm:px-10 py-16 sm:py-24 flex flex-wrap items-end justify-between gap-10">
+          <p className="font-display text-[clamp(3rem,10vw,10rem)] leading-[0.86]">
+            How hot
+            <br />
+            is yours?
+          </p>
+          <LandingStartLink onHot />
         </div>
       </footer>
-    </>
+    </div>
   );
 }

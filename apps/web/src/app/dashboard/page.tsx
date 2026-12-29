@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ChevronRight, Plus } from 'lucide-react';
 import { ErrorNote, Loading } from '@/components/layout/Status';
+import { HeatStrip } from '@/components/heat/HeatStrip';
 import { GradeTile } from '@/components/scanner/GradeTile';
 import { NewScanDialog } from '@/components/scanner/NewScanDialog';
 import { api } from '@/lib/api';
@@ -109,12 +110,12 @@ export default function DashboardPage() {
           )}
           {shown.length === 0 && <p className="text-base text-muted-foreground">No projects match.</p>}
           <ul className={cn(panel, 'overflow-hidden divide-y divide-border', shown.length === 0 && 'hidden')}>
-            {shown.map((p) => {
+            {shown.map((p, i) => {
               const { text, className } = summary(p);
               const isCompleted = p.latestScanStatus === 'COMPLETED';
               const change = isCompleted && p.latestScore !== null && p.previousScore !== null ? p.latestScore - p.previousScore : 0;
               return (
-                <li key={p.id} className="flex items-center hover:bg-surface-hover transition-colors">
+                <li key={p.id} className="flex items-center hover:bg-surface-hover transition-colors animate-rise" style={{ animationDelay: `${Math.min(i, 8) * 60}ms` }}>
                   <Link
                     href={p.latestScanId ? `/scans/${p.latestScanId}` : `/projects/${p.id}`}
                     className="flex-1 min-w-0 p-4 sm:p-5 flex items-center gap-4 sm:gap-5"
@@ -124,7 +125,18 @@ export default function DashboardPage() {
                       <span className="block text-lg font-semibold text-foreground break-words">{p.name}</span>
                       <span className={cn('block text-base', className)}>{text}</span>
                     </span>
-                    <span className="hidden sm:block text-right text-sm text-muted-foreground">
+                    {isCompleted && (
+                      <HeatStrip
+                        max={32}
+                        counts={{
+                          CRITICAL: p.criticalIssuesCount,
+                          HIGH: p.highIssuesCount,
+                          LOW: p.openIssuesCount - p.criticalIssuesCount - p.highIssuesCount,
+                        }}
+                        className="hidden md:flex justify-end w-64 h-10"
+                      />
+                    )}
+                    <span className="hidden sm:block w-44 text-right text-sm text-muted-foreground">
                       {isCompleted && (
                         <span className="block text-base text-foreground">
                           {p.latestScore} out of 100

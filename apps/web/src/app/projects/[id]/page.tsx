@@ -89,7 +89,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
                       {isCompleted && (
                         <span className="flex items-center gap-3 text-base text-foreground">
                           <span aria-hidden className="flex-1 h-2 rounded-full bg-secondary overflow-hidden">
-                            <span className="block h-full rounded-full bg-primary" style={{ width: `${scan.overallScore}%` }} />
+                            <span className="block h-full rounded-full bg-[#7d5cc4]" style={{ width: `${scan.overallScore}%` }} />
                           </span>
                           <span className="w-8 text-right font-semibold">
                             {scan.overallScore}

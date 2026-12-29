@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,700..900&family=Instrument+Sans:wght@400..700&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -36,71 +36,71 @@ html {
 }
 
 :root {
-  --background: #fafafa;
-  --foreground: #09090b;
+  --background: #f8f6fb;
+  --foreground: #160b22;
   --surface: #ffffff;
-  --surface-hover: #f4f4f5;
+  --surface-hover: #f0ebf6;
   --card: #ffffff;
-  --card-foreground: #09090b;
+  --card-foreground: #160b22;
   --popover: #ffffff;
-  --popover-foreground: #09090b;
-  --primary: #2447f0;
+  --popover-foreground: #160b22;
+  --primary: #2b1242;
   --primary-foreground: #ffffff;
-  --primary-hover: #1a36c4;
-  --secondary: #f4f4f5;
-  --secondary-foreground: #09090b;
-  --muted: #f4f4f5;
-  --muted-foreground: #5b5b64;
-  --accent: #f4f4f5;
-  --accent-foreground: #09090b;
+  --primary-hover: #4a2470;
+  --secondary: #f0ebf6;
+  --secondary-foreground: #160b22;
+  --muted: #f0ebf6;
+  --muted-foreground: #62556f;
+  --accent: #f0ebf6;
+  --accent-foreground: #160b22;
   --destructive: #dc2626;
   --destructive-foreground: #ffffff;
-  --border: #e4e4e7;
-  --border-subtle: #f4f4f5;
-  --input: #e4e4e7;
-  --ring: #2447f0;
+  --border: #e3dbec;
+  --border-subtle: #f0ebf6;
+  --input: #e3dbec;
+  --ring: #b8320c;
 
-  --bg: #fafafa;
-  --text-primary: #09090b;
-  --text-secondary: #71717a;
-  --text-muted: #a1a1aa;
+  --bg: #f8f6fb;
+  --text-primary: #160b22;
+  --text-secondary: #62556f;
+  --text-muted: #62556f;
 }
 
 .dark {
-  --background: #09090b;
-  --foreground: #fafafa;
-  --surface: #121215;
-  --surface-hover: #1c1c21;
-  --card: #121215;
-  --card-foreground: #fafafa;
-  --popover: #121215;
-  --popover-foreground: #fafafa;
-  --primary: #3d5cf5;
-  --primary-foreground: #ffffff;
-  --primary-hover: #5a75ff;
-  --secondary: #27272a;
-  --secondary-foreground: #fafafa;
-  --muted: #18181b;
-  --muted-foreground: #a1a1aa;
-  --accent: #27272a;
-  --accent-foreground: #fafafa;
+  --background: #0f0818;
+  --foreground: #f8f3fc;
+  --surface: #1a1028;
+  --surface-hover: #261938;
+  --card: #1a1028;
+  --card-foreground: #f8f3fc;
+  --popover: #1a1028;
+  --popover-foreground: #f8f3fc;
+  --primary: #ffd447;
+  --primary-foreground: #160b22;
+  --primary-hover: #ffe78f;
+  --secondary: #261938;
+  --secondary-foreground: #f8f3fc;
+  --muted: #1a1028;
+  --muted-foreground: #b9abc9;
+  --accent: #261938;
+  --accent-foreground: #f8f3fc;
   --destructive: #ef4444;
   --destructive-foreground: #ffffff;
-  --border: #27272a;
-  --border-subtle: #1c1c21;
-  --input: #27272a;
-  --ring: #8ea2ff;
+  --border: #35264c;
+  --border-subtle: #261938;
+  --input: #35264c;
+  --ring: #ffd447;
 
-  --bg: #09090b;
-  --text-primary: #fafafa;
-  --text-secondary: #a1a1aa;
-  --text-muted: #71717a;
+  --bg: #0f0818;
+  --text-primary: #f8f3fc;
+  --text-secondary: #b9abc9;
+  --text-muted: #b9abc9;
 }
 
 body {
   background-color: var(--background);
   color: var(--foreground);
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: 'Instrument Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   min-height: 100vh;
   transition: background-color 0.2s ease, color 0.2s ease;
 }
@@ -126,4 +126,24 @@ body {
 
 code, pre, .font-mono {
   font-family: 'JetBrains Mono', monospace;
+}
+
+/* Wide letters mean hot, narrow ones cool: --w is the width a line settles at */
+.font-display {
+  font-family: 'Anybody', 'Arial Black', sans-serif;
+  font-weight: 800;
+  font-stretch: 105%;
+  letter-spacing: -0.025em;
+}
+
+.heat-line {
+  width: max-content;
+  font-stretch: var(--w);
+  animation: warm-up 1.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+@keyframes warm-up {
+  from {
+    font-stretch: 50%;
+  }
 }

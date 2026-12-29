@@ -65,13 +65,16 @@ const config: Config = {
         sm: '0.25rem',
       },
       keyframes: {
-        'pulse-subtle': {
-          '0%, 100%': { opacity: '1' },
-          '50%': { opacity: '0.7' },
-        },
+        grow: { from: { transform: 'scaleY(0)' } },
+        rise: { from: { opacity: '0', transform: 'translateY(14px)' } },
+        heat: { '0%, 100%': { backgroundColor: '#54409c' }, '50%': { backgroundColor: '#ff5a26' } },
+        sweep: { from: { transform: 'translateX(-100%)' }, to: { transform: 'translateX(420%)' } },
       },
       animation: {
-        'pulse-subtle': 'pulse-subtle 2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+        grow: 'grow 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards',
+        rise: 'rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards',
+        heat: 'heat 1.3s ease-in-out infinite',
+        sweep: 'sweep 1.6s ease-in-out infinite',
       },
     },
   },

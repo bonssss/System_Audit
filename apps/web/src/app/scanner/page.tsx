@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { ScanIssue } from '@ai-scanner/shared';
+import { ScanSweep } from '@/components/heat/ScanSweep';
 import { ErrorNote } from '@/components/layout/Status';
 import { FindingsList } from '@/components/scanner/FindingsList';
 import { api } from '@/lib/api';
@@ -96,6 +97,7 @@ export default function QuickCheckPage() {
         />
       </form>
 
+      {isScanning && <ScanSweep />}
       {error && <ErrorNote>{error}</ErrorNote>}
 
       <div aria-live="polite">

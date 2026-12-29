@@ -47,11 +47,10 @@ const EXAMPLE = [
 export function LandingExample() {
   const [issues, setIssues] = useState(EXAMPLE);
   return (
-    <div className="p-5 sm:p-8 rounded-2xl border border-border bg-background text-foreground shadow-2xl">
-      <p className="mb-2 text-base text-muted-foreground">Example report. Try the buttons.</p>
-      <h2 aria-live="polite" className="mb-6 text-2xl sm:text-3xl font-bold tracking-tight text-balance">
+    <div className="min-w-0">
+      <h3 aria-live="polite" className="mb-6 text-2xl sm:text-3xl font-bold tracking-tight text-balance">
         {scanHeadline(issues)}
-      </h2>
+      </h3>
       <FindingsList
         issues={issues}
         showFilters={false}

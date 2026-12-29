@@ -2,12 +2,19 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { HeatField, HotSpot } from '@/components/heat/HeatField';
 import { ErrorNote } from '@/components/layout/Status';
 import { api, safeRedirect } from '@/lib/api';
 import { field, pageTitle, primaryButton } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { Brand } from './Brand';
 import { ThemeToggle } from './ThemeToggle';
+
+const SPOTS: HotSpot[] = [
+  { title: '', place: '', x: 0.3, z: -0.1, heat: 1.1 },
+  { title: '', place: '', x: -0.5, z: 0.5, heat: 0.75 },
+  { title: '', place: '', x: 0.75, z: 0.8, heat: 0.6 },
+];
 
 const TEXT = {
   login: { title: 'Welcome back', submit: 'Sign in', busy: 'Signing in...' },
@@ -48,12 +55,17 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
 
   return (
     <div className="flex-1 grid lg:grid-cols-2">
-      <div className="bg-primary text-primary-foreground p-6 sm:p-10 flex flex-col justify-between gap-10">
-        <Link href="/" className="self-start [&_span>span]:bg-white [&_span>span]:text-[#2447f0]">
+      <div className="relative min-h-52 bg-[#0f0818] text-white p-6 sm:p-10 flex flex-col gap-[6vh]">
+        <HeatField spots={SPOTS} />
+        <Link href="/" className="relative self-start">
           <Brand />
         </Link>
-        <p className="hidden lg:block max-w-lg text-6xl font-bold tracking-tight leading-[1.02] text-balance">
-          Know what to fix before you ship.
+        <p className="relative hidden lg:block font-display text-[clamp(3rem,5.6vw,6rem)] leading-[0.88]">
+          See where
+          <br />
+          your code
+          <br />
+          runs hot.
         </p>
       </div>
       <div className="relative px-4 sm:px-10 py-12 flex items-start lg:items-center justify-center">
