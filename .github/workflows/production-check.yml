@@ -1,0 +1,37 @@
+name: Production check
+
+# Vercel deploys main by itself. This checks the live site after each production deployment.
+on:
+  deployment_status:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  live-site:
+    name: Live site responds
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.deployment_status.state == 'success' &&
+      github.event.deployment.environment == 'Production')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      # The public address: per-deployment URLs can sit behind Vercel's own login
+      SITE_URL: https://system-audit-web.vercel.app
+    steps:
+      - name: Check pages and configuration (read-only)
+        run: |
+          check() {
+            for _ in 1 2 3 4 5; do
+              code=$(curl -s -m 20 -o body.txt -w '%{http_code}' "$SITE_URL$1" || true)
+              if [ "$code" = "$2" ]; then echo "ok   $1 -> $code"; return; fi
+              sleep 5
+            done
+            echo "::error::$1 returned $code, expected $2"
+            head -c 500 body.txt || true
+            exit 1
+          }
+          check /login 200
+          # Signed out this must be 401. A 500 usually means JWT_SECRET is missing or unsafe in Vercel.
+          check /api/statistics 401
