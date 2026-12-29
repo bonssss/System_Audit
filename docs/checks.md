@@ -46,7 +46,7 @@ The built-in list has 7 entries for 6 packages: `jsonwebtoken`, `lodash`, `axios
 
 | Check | Risk | Looks for |
 | :--- | :--- | :--- |
-| `PERF-NESTEDLOOP-001` | High | Loops nested three or more deep |
+| `PERF-NESTEDLOOP-001` | High | Loops nested three or more deep. In Python, list comprehensions are not counted |
 | `PERF-NPLUS1-001` | High | Database queries and requests inside a loop |
 | `PERF-SYNCIO-001` | High | Blocking calls such as `fs.readFileSync` and `time.sleep` |
 | `PERF-UNBOUND-001` | Medium | Queries that load a whole table |
