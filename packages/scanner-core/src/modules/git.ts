@@ -2,19 +2,11 @@ import { ScanIssue } from '@ai-scanner/shared';
 import { ProjectFileEntry } from './statistics';
 
 export interface GitAnalysisResult {
-  stats: {
-    totalCommits: number;
-    activeContributors: number;
-    largeCommitsCount: number;
-  };
   issues: ScanIssue[];
 }
 
-export function analyzeGitHistory(files: ProjectFileEntry[]): GitAnalysisResult {
+export function analyzeRepositoryHealth(files: ProjectFileEntry[]): GitAnalysisResult {
   const issues: ScanIssue[] = [];
-  let totalCommits = 48; // Baseline or extracted
-  let activeContributors = 5;
-  let largeCommitsCount = 2;
 
   // Check if .gitignore exists
   const hasGitignore = files.some((f) => f.path.endsWith('.gitignore'));
@@ -32,12 +24,5 @@ export function analyzeGitHistory(files: ProjectFileEntry[]): GitAnalysisResult 
     });
   }
 
-  return {
-    stats: {
-      totalCommits,
-      activeContributors,
-      largeCommitsCount,
-    },
-    issues,
-  };
+  return { issues };
 }

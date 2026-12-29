@@ -86,10 +86,25 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       };
     });
 
+    // The import graph has no table of its own; the stored JSON report is its only copy
+    const jsonReport = await db.report.findFirst({
+      where: { scanId: scan.id, format: 'JSON' },
+      select: { content: true },
+    });
+    let architecture = null;
+    if (jsonReport?.content) {
+      try {
+        architecture = JSON.parse(jsonReport.content).architecture ?? null;
+      } catch {
+        architecture = null;
+      }
+    }
+
     return NextResponse.json({
       success: true,
       data: {
         ...scan,
+        architecture,
         issues: formattedIssues,
         dependencies: formattedDeps,
       },

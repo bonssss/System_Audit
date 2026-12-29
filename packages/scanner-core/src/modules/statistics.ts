@@ -1,5 +1,5 @@
 import { LanguageStat, ProjectMetrics, detectLanguageFromFilename, SUPPORTED_LANGUAGES } from '@ai-scanner/shared';
-import { analyzeLineMetrics } from '@ai-scanner/parser';
+import { analyzeLineMetrics, parseFileStructure } from '@ai-scanner/parser';
 
 export interface ProjectFileEntry {
   path: string;
@@ -14,9 +14,6 @@ export interface StatisticsResult {
 
 export function analyzeProjectStatistics(
   files: ProjectFileEntry[],
-  classesCount: number,
-  functionsCount: number,
-  interfacesCount: number,
   cyclomaticComplexity: number,
   cognitiveComplexity: number,
   maintainabilityIndex: number
@@ -26,6 +23,9 @@ export function analyzeProjectStatistics(
   let codeLines = 0;
   let blankLines = 0;
   let commentLines = 0;
+  let classesCount = 0;
+  let functionsCount = 0;
+  let interfacesCount = 0;
 
   const langMap: Record<string, { filesCount: number; linesOfCode: number; blankLines: number; commentLines: number; color: string; name: string }> = {};
 
@@ -47,6 +47,14 @@ export function analyzeProjectStatistics(
     codeLines += lineStats.codeLines;
     blankLines += lineStats.blankLines;
     commentLines += lineStats.commentLines;
+
+    if (langMeta?.category === 'programming') {
+      for (const { kind } of parseFileStructure(file.content, file.path).symbols) {
+        if (kind === 'class') classesCount++;
+        else if (kind === 'interface') interfacesCount++;
+        else if (kind === 'function' || kind === 'method') functionsCount++;
+      }
+    }
 
     const langKey = langMeta?.name || 'Other';
     const langColor = langMeta?.color || '#8B949E';

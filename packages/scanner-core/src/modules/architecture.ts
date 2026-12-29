@@ -7,11 +7,53 @@ export interface ArchitectureAnalysisResult {
   issues: ScanIssue[];
 }
 
+const SCRIPT_EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.vue'];
+
+function normalizePath(path: string): string | null {
+  const result: string[] = [];
+  for (const segment of path.split('/')) {
+    if (segment === '' || segment === '.') continue;
+    if (segment === '..') {
+      if (result.length === 0) return null;
+      result.pop();
+    } else {
+      result.push(segment);
+    }
+  }
+  return result.join('/');
+}
+
+/** Resolves a relative import to a scanned file, or null when it points at something else */
+function resolveImport(fromPath: string, specifier: string, knownPaths: Set<string>): string | null {
+  const dir = fromPath.includes('/') ? fromPath.slice(0, fromPath.lastIndexOf('/')) : '';
+
+  if (fromPath.endsWith('.py')) {
+    // One leading dot is the current package, each further dot is one level up
+    const dots = specifier.match(/^\.+/)?.[0].length ?? 0;
+    const base = normalizePath(`${dir}/${'../'.repeat(dots - 1)}${specifier.slice(dots).replace(/\./g, '/')}`);
+    if (base === null) return null;
+    return [`${base}.py`, `${base}/__init__.py`].find((path) => knownPaths.has(path)) ?? null;
+  }
+
+  const base = normalizePath(`${dir}/${specifier}`);
+  if (base === null) return null;
+  // TypeScript projects may import "./x.js" where the source file is x.ts
+  const withoutJs = base.replace(/\.[mc]?jsx?$/, '');
+  const candidates = [
+    base,
+    ...SCRIPT_EXTENSIONS.map((ext) => base + ext),
+    ...SCRIPT_EXTENSIONS.map((ext) => withoutJs + ext),
+    ...SCRIPT_EXTENSIONS.map((ext) => `${base ? `${base}/` : ''}index${ext}`),
+  ];
+  return candidates.find((path) => knownPaths.has(path)) ?? null;
+}
+
 export function analyzeArchitecture(files: ProjectFileEntry[]): ArchitectureAnalysisResult {
   const issues: ScanIssue[] = [];
   const nodeMap = new Map<string, ArchitectureNode>();
   const edges: ArchitectureEdge[] = [];
   const adjList = new Map<string, Set<string>>();
+  const knownPaths = new Set(files.map((f) => f.path));
 
   // Extract nodes and imports
   for (const file of files) {
@@ -36,22 +78,8 @@ export function analyzeArchitecture(files: ProjectFileEntry[]): ArchitectureAnal
     for (const imp of structure.imports) {
       // Resolve relative import to matching file
       if (imp.moduleSpecifier.startsWith('.')) {
-        const dir = file.path.substring(0, file.path.lastIndexOf('/'));
-        let targetNorm = `${dir}/${imp.moduleSpecifier.replace(/^\.\//, '')}`;
-        // Match with known files
-        const matched = files.find((f) => f.path.startsWith(targetNorm) || f.path === `${targetNorm}.ts` || f.path === `${targetNorm}.js` || f.path === `${targetNorm}.tsx`);
-        const targetId = matched ? matched.path : targetNorm;
-
-        if (!nodeMap.has(targetId)) {
-          nodeMap.set(targetId, {
-            id: targetId,
-            label: targetId.split(/[/\\]/).pop() || targetId,
-            type: 'module',
-            inDegree: 0,
-            outDegree: 0,
-          });
-          adjList.set(targetId, new Set());
-        }
+        const targetId = resolveImport(file.path, imp.moduleSpecifier, knownPaths);
+        if (!targetId || targetId === modId) continue;
 
         edges.push({
           source: modId,
@@ -79,31 +107,28 @@ export function analyzeArchitecture(files: ProjectFileEntry[]): ArchitectureAnal
   const recStack = new Set<string>();
   const path: string[] = [];
 
-  function dfsDetectCycle(u: string) {
-    visited.add(u);
-    recStack.add(u);
-    path.push(u);
+  // Depth-first with an explicit stack: recursion overflows on very long import chains
+  for (const rootId of nodeMap.keys()) {
+    if (visited.has(rootId)) continue;
 
-    const neighbors = adjList.get(u) || new Set();
-    for (const v of neighbors) {
-      if (!visited.has(v)) {
-        dfsDetectCycle(v);
-      } else if (recStack.has(v)) {
-        const cycleStartIndex = path.indexOf(v);
-        if (cycleStartIndex !== -1) {
-          const cycle = path.slice(cycleStartIndex).concat(v);
-          circularDependencies.push(cycle);
-        }
+    const pending = [adjList.get(rootId)!.values()];
+    visited.add(rootId);
+    recStack.add(rootId);
+    path.push(rootId);
+
+    while (pending.length > 0) {
+      const next = pending[pending.length - 1].next();
+      if (next.done) {
+        pending.pop();
+        recStack.delete(path.pop()!);
+      } else if (recStack.has(next.value)) {
+        circularDependencies.push(path.slice(path.indexOf(next.value)).concat(next.value));
+      } else if (!visited.has(next.value)) {
+        visited.add(next.value);
+        recStack.add(next.value);
+        path.push(next.value);
+        pending.push((adjList.get(next.value) ?? new Set<string>()).values());
       }
-    }
-
-    path.pop();
-    recStack.delete(u);
-  }
-
-  for (const nodeId of nodeMap.keys()) {
-    if (!visited.has(nodeId)) {
-      dfsDetectCycle(nodeId);
     }
   }
 
@@ -122,13 +147,13 @@ export function analyzeArchitecture(files: ProjectFileEntry[]): ArchitectureAnal
       status: 'OPEN',
       createdAt: new Date().toISOString(),
     });
+  }
 
-    // Mark edges as circular
-    for (const edge of edges) {
-      if (cycle.includes(edge.source) && cycle.includes(edge.target)) {
-        edge.isCircular = true;
-      }
-    }
+  const circularEdges = new Set(
+    circularDependencies.flatMap((cycle) => cycle.slice(1).map((target, i) => JSON.stringify([cycle[i], target])))
+  );
+  for (const edge of edges) {
+    if (circularEdges.has(JSON.stringify([edge.source, edge.target]))) edge.isCircular = true;
   }
 
   // Check layer violations
@@ -157,12 +182,14 @@ export function analyzeArchitecture(files: ProjectFileEntry[]): ArchitectureAnal
 
   const nodes = Array.from(nodeMap.values()).slice(0, 50); // Top 50 nodes for visual clarity
   const couplingScore = Math.max(0, 100 - circularDependencies.length * 15 - layerViolations.length * 10);
-  const cohesionScore = Math.max(0, Math.min(100, Math.round(100 - (edges.length / Math.max(1, nodes.length)) * 5)));
+  const cohesionScore = Math.max(0, Math.min(100, Math.round(100 - (edges.length / Math.max(1, nodeMap.size)) * 5)));
 
   return {
     architecture: {
       nodes,
       edges: edges.slice(0, 80),
+      totalNodes: nodeMap.size,
+      totalEdges: edges.length,
       circularDependencies,
       layerViolations,
       packageCouplingScore: couplingScore,

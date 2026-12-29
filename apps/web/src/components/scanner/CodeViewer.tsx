@@ -20,7 +20,8 @@ import { AIRemediationDrawer } from './AIRemediationDrawer';
 
 export interface CodeFileRecord {
   filePath: string;
-  content: string;
+  /** Known lines only; text is null when a finding did not quote its line */
+  lines: { number: number; text: string | null }[];
 }
 
 interface CodeViewerProps {
@@ -71,7 +72,7 @@ export function CodeViewer({
     (i) => (i.location?.filePath || (i as any).filePath) === currentFile?.filePath
   );
 
-  const lines = currentFile ? currentFile.content.split(/\r?\n/) : [];
+  const lines = currentFile ? currentFile.lines : [];
 
   const issuesByLine = new Map<number, ScanIssue[]>();
   for (const iss of fileIssues) {
@@ -86,8 +87,8 @@ export function CodeViewer({
   );
 
   const handleCopyCode = () => {
-    if (currentFile?.content) {
-      navigator.clipboard.writeText(currentFile.content);
+    if (lines.length > 0) {
+      navigator.clipboard.writeText(lines.flatMap((l) => l.text ?? []).join('\n'));
       setCopiedCode(true);
       setTimeout(() => setCopiedCode(false), 2000);
     }
@@ -127,7 +128,7 @@ export function CodeViewer({
 
         <div className="flex items-center gap-3 text-xs font-mono text-muted-foreground">
           <span className="hidden sm:inline">
-            {lines.length} lines • {currentFile ? `${(currentFile.content.length / 1024).toFixed(1)} KB` : '0 KB'}
+            Only lines with findings are stored
           </span>
 
           <div className="flex items-center gap-1.5">
@@ -143,7 +144,7 @@ export function CodeViewer({
             <button
               onClick={handleCopyCode}
               className="px-2 py-1 rounded bg-surface hover:bg-surface-hover border border-border text-[11px] text-foreground transition-colors flex items-center gap-1"
-              title="Copy Entire File"
+              title="Copy the lines shown"
             >
               {copiedCode ? <Check className="w-3 h-3 text-emerald-500" /> : <Code2 className="w-3 h-3" />}
               <span>{copiedCode ? 'Code Copied' : 'Copy'}</span>
@@ -218,11 +219,10 @@ export function CodeViewer({
         <div className="flex-1 overflow-y-auto bg-background font-mono text-xs select-text">
           {lines.length === 0 ? (
             <div className="p-12 text-center text-muted-foreground text-xs font-mono">
-              No content available for this file.
+              No findings in this file. Scans do not store full source code.
             </div>
           ) : (
-            lines.map((lineContent, idx) => {
-              const lineNum = idx + 1;
+            lines.map(({ number: lineNum, text }) => {
               const lineIssues = issuesByLine.get(lineNum);
               const hasIssues = lineIssues && lineIssues.length > 0;
               const primaryIssue = hasIssues ? lineIssues[0] : null;
@@ -262,7 +262,7 @@ export function CodeViewer({
 
                     {/* Line Text */}
                     <div className="flex-1 py-1 px-4 text-foreground overflow-x-auto whitespace-pre leading-relaxed font-mono">
-                      {lineContent || '\u00A0'}
+                      {text ?? <span className="text-muted-foreground italic">Line not stored</span>}
                     </div>
 
                     {/* Quick AI Trigger Icon on hover */}

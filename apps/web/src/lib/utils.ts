@@ -59,8 +59,11 @@ export function getSeverityColor(severity: string) {
   }
 }
 
-export function getGradeBadge(grade: string) {
+export function getGradeBadge(grade: string | null | undefined) {
   switch (grade) {
+    case null:
+    case undefined:
+      return 'bg-muted text-muted-foreground border-border';
     case 'A+':
     case 'A':
       return 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-500/20 dark:text-emerald-400 dark:border-emerald-500/50';

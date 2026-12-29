@@ -252,8 +252,6 @@ export async function executeProjectScan(
           scanId,
           name: cleanUtf8(dep.name),
           currentVersion: cleanUtf8(dep.currentVersion),
-          latestVersion: dep.latestVersion ? cleanUtf8(dep.latestVersion) : null,
-          isOutdated: dep.isOutdated,
           license: cleanUtf8(dep.license || 'Unknown'),
           isDirect: dep.isDirect,
           ecosystem: cleanUtf8(dep.ecosystem),

@@ -1,91 +1,139 @@
 import { DependencyItem, ScanIssue, Severity } from '@ai-scanner/shared';
 import { ProjectFileEntry } from './statistics';
+import { isVersionAffected, minimumNpmVersion, minimumPipVersion, VersionRange } from '../versions';
 
-interface KnownVulnerability {
+interface Advisory {
+  ecosystem: 'npm' | 'pip';
   name: string;
-  affectedVersions: string;
+  affected: VersionRange[];
   cve: string;
   severity: Severity;
   title: string;
   description: string;
-  fixedIn: string;
 }
 
-// Built-in CVE / Security Advisory Knowledgebase for instant offline scanning
-const KNOWN_CVE_DATABASE: KnownVulnerability[] = [
+// Small built-in advisory list for offline scanning. Ranges and severities follow https://osv.dev
+const ADVISORIES: Advisory[] = [
   {
+    ecosystem: 'npm',
     name: 'jsonwebtoken',
-    affectedVersions: '<=8.5.1',
-    cve: 'CVE-2022-23529',
-    severity: 'CRITICAL',
-    title: 'Arbitrary Code Execution via jwt.verify() secretOrPublicKey',
-    description: 'jsonwebtoken before 9.0.0 is vulnerable to arbitrary code execution if an attacker can control secretOrPublicKey.',
-    fixedIn: '9.0.0',
+    affected: [{ fixed: '9.0.0' }],
+    cve: 'CVE-2022-23539',
+    severity: 'HIGH',
+    title: 'Unrestricted key type could lead to legacy key usage',
+    description: 'jsonwebtoken before 9.0.0 accepts insecure key types for some signature algorithms.',
   },
   {
+    ecosystem: 'npm',
+    name: 'jsonwebtoken',
+    affected: [{ fixed: '9.0.0' }],
+    cve: 'CVE-2022-23540',
+    severity: 'MEDIUM',
+    title: 'Signature validation bypass due to insecure default algorithm in jwt.verify()',
+    description: 'jsonwebtoken before 9.0.0 can accept unsigned tokens when no algorithms are specified and the key is falsy.',
+  },
+  {
+    ecosystem: 'npm',
     name: 'lodash',
-    affectedVersions: '<4.17.21',
+    affected: [{ fixed: '4.17.21' }],
     cve: 'CVE-2021-23337',
     severity: 'HIGH',
-    title: 'Command Injection via template function',
-    description: 'Prototype pollution and command injection in lodash versions prior to 4.17.21.',
-    fixedIn: '4.17.21',
+    title: 'Command injection via the template function',
+    description: 'lodash before 4.17.21 allows command injection through template options.',
   },
   {
+    ecosystem: 'npm',
     name: 'axios',
-    affectedVersions: '<0.21.1',
+    affected: [{ fixed: '0.21.1' }],
     cve: 'CVE-2020-28168',
     severity: 'MEDIUM',
-    title: 'SSRF / Header Exfiltration via Proxy',
-    description: 'Axios allows SSRF by following redirects to internal network addresses while retaining auth headers.',
-    fixedIn: '0.21.1',
+    title: 'Server-side request forgery via redirects that bypass the proxy',
+    description: 'axios before 0.21.1 does not apply the configured proxy when following redirects.',
   },
   {
-    name: 'log4j-core',
-    affectedVersions: '2.0-beta9 to 2.14.1',
-    cve: 'CVE-2021-44228',
-    severity: 'CRITICAL',
-    title: 'Log4Shell JNDI Remote Code Execution',
-    description: 'Apache Log4j2 JNDI features used in configuration and messages do not protect against attacker controlled LDAP/RMI.',
-    fixedIn: '2.15.0',
-  },
-  {
-    name: 'spring-beans',
-    affectedVersions: '<5.3.18',
-    cve: 'CVE-2022-22965',
-    severity: 'CRITICAL',
-    title: 'Spring4Shell Remote Code Execution',
-    description: 'Spring Framework RCE via Data Binding on JDK 9+ allowing arbitrary file write in webapps.',
-    fixedIn: '5.3.18',
-  },
-  {
+    ecosystem: 'pip',
     name: 'django',
-    affectedVersions: '<3.2.14',
+    affected: [
+      { introduced: '3.2a1', fixed: '3.2.14' },
+      { introduced: '4.0a1', fixed: '4.0.6' },
+    ],
     cve: 'CVE-2022-34265',
-    severity: 'HIGH',
-    title: 'SQL Injection in Trunc() and Extract() database functions',
-    description: 'Django Trunc and Extract database functions are subject to SQL injection in lookup_name/kind arguments.',
-    fixedIn: '3.2.14',
+    severity: 'CRITICAL',
+    title: 'SQL injection in Trunc() and Extract() database functions',
+    description: 'Untrusted lookup_name or kind arguments to Trunc and Extract allow SQL injection.',
   },
   {
+    ecosystem: 'pip',
     name: 'requests',
-    affectedVersions: '<2.20.0',
+    affected: [{ fixed: '2.20.0' }],
     cve: 'CVE-2018-18074',
     severity: 'HIGH',
-    title: 'Session Authentication Leak on HTTP Redirect',
-    description: 'Requests library leaks HTTP Basic Auth credentials across cross-host redirects.',
-    fixedIn: '2.20.0',
+    title: 'Credentials leaked on HTTPS to HTTP redirect',
+    description: 'requests before 2.20.0 sends the Authorization header after a same-host redirect from HTTPS to HTTP.',
   },
   {
+    ecosystem: 'pip',
     name: 'fastapi',
-    affectedVersions: '<0.65.2',
+    affected: [{ fixed: '0.65.2' }],
     cve: 'CVE-2021-32677',
-    severity: 'MEDIUM',
-    title: 'CORS Middleware Regex Bypass',
-    description: 'CORS header validation bypass in FastAPI allows unauthorized origin access.',
-    fixedIn: '0.65.2',
+    severity: 'HIGH',
+    title: 'Cross-site request forgery',
+    description: 'FastAPI before 0.65.2 parses JSON sent as text/plain, which lets browsers skip the CORS preflight.',
   },
 ];
+
+interface LockedPackage {
+  version?: string;
+  license?: string;
+}
+
+interface NpmLockfile {
+  /** Lockfile v2 and v3, keyed by path such as "node_modules/lodash" */
+  packages?: Record<string, LockedPackage>;
+  /** Lockfile v1, keyed by package name */
+  dependencies?: Record<string, LockedPackage>;
+}
+
+function parentDir(path: string): string {
+  return path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
+}
+
+function parseNpmLockfiles(files: ProjectFileEntry[]): Map<string, NpmLockfile> {
+  const lockfiles = new Map<string, NpmLockfile>();
+  for (const file of files) {
+    if (file.path.split('/').pop() !== 'package-lock.json') continue;
+    try {
+      const lock = JSON.parse(file.content);
+      if (lock && typeof lock === 'object') lockfiles.set(parentDir(file.path), lock);
+    } catch {
+      // Ignore malformed lockfiles
+    }
+  }
+  return lockfiles;
+}
+
+/** Finds the installed copy the way Node does: nearest node_modules first, then upwards */
+function findLockedPackage(
+  lockfiles: Map<string, NpmLockfile>,
+  manifestDir: string,
+  name: string
+): LockedPackage | null {
+  for (let lockDir = manifestDir; ; lockDir = parentDir(lockDir)) {
+    const lock = lockfiles.get(lockDir);
+    if (lock) {
+      let dir = lockDir ? manifestDir.slice(lockDir.length + 1) : manifestDir;
+      for (;;) {
+        const entry = lock.packages?.[`${dir ? `${dir}/` : ''}node_modules/${name}`];
+        if (entry?.version) return entry;
+        if (!dir) break;
+        dir = parentDir(dir);
+      }
+      const entry = lock.dependencies?.[name];
+      if (entry?.version) return entry;
+    }
+    if (!lockDir) return null;
+  }
+}
 
 export interface DependenciesAnalysisResult {
   dependencies: DependencyItem[];
@@ -95,6 +143,61 @@ export interface DependenciesAnalysisResult {
 export function analyzeDependencies(files: ProjectFileEntry[]): DependenciesAnalysisResult {
   const dependencies: DependencyItem[] = [];
   const issues: ScanIssue[] = [];
+  const lockfiles = parseNpmLockfiles(files);
+
+  const addDependency = (dep: {
+    ecosystem: Advisory['ecosystem'];
+    name: string;
+    /** What the manifest asks for */
+    declared: string;
+    /** What a lockfile says is installed */
+    locked?: string;
+    /** Version to check, or null when it cannot be determined */
+    version: string | null;
+    license?: string;
+    isDirect: boolean;
+    filePath: string;
+  }) => {
+    const { version } = dep;
+    const advisories = version
+      ? ADVISORIES.filter(
+          (a) => a.ecosystem === dep.ecosystem && a.name === dep.name.toLowerCase() && isVersionAffected(version, a.affected)
+        )
+      : [];
+    const fixedIn = (a: Advisory) => a.affected.map((range) => range.fixed).join(' or ');
+
+    dependencies.push({
+      id: `${dep.ecosystem}-${dep.name}`,
+      name: dep.name,
+      currentVersion: dep.locked || dep.declared || 'unspecified',
+      ecosystem: dep.ecosystem,
+      isDirect: dep.isDirect,
+      license: dep.license,
+      vulnerabilities: advisories.map((a) => ({
+        cve: a.cve,
+        severity: a.severity,
+        title: a.title,
+        fixedIn: fixedIn(a),
+        description: a.description,
+      })),
+    });
+
+    for (const a of advisories) {
+      const found = dep.locked ? `Installed version ${dep.locked}` : `Declared version "${dep.declared}"`;
+      issues.push({
+        id: `dep-${dep.ecosystem}-${a.cve}-${dep.name}`,
+        ruleId: 'DEP-VULN-001',
+        title: `Vulnerable Dependency: ${dep.name} (${a.cve})`,
+        description: `${a.title}. ${found} is affected; fixed in ${fixedIn(a)}.`,
+        category: 'DEPENDENCY',
+        severity: a.severity,
+        cwe: 'CWE-1395',
+        location: { filePath: dep.filePath, startLine: 1, endLine: 1 },
+        status: 'OPEN',
+        createdAt: new Date().toISOString(),
+      });
+    }
+  };
 
   for (const file of files) {
     const baseName = file.path.split(/[/\\]/).pop() || '';
@@ -108,96 +211,52 @@ export function analyzeDependencies(files: ProjectFileEntry[]): DependenciesAnal
           ...(pkg.devDependencies || {}),
         };
 
-        for (const [depName, versionSpec] of Object.entries(allDeps)) {
-          const versionStr = String(versionSpec).replace(/[\^~>=<]/g, '');
-          const isDirect = !!pkg.dependencies?.[depName];
-
-          // Check known vulnerabilities
-          const vulns = KNOWN_CVE_DATABASE.filter((k) => k.name.toLowerCase() === depName.toLowerCase());
-
-          const depItem: DependencyItem = {
-            id: `npm-${depName}`,
-            name: depName,
-            currentVersion: versionStr || 'latest',
+        for (const [name, versionSpec] of Object.entries(allDeps)) {
+          const declared = String(versionSpec);
+          const locked = findLockedPackage(lockfiles, parentDir(file.path), name);
+          addDependency({
             ecosystem: 'npm',
-            isDirect,
-            isOutdated: versionStr.startsWith('0.') || versionStr.startsWith('1.'),
-            license: depName.includes('gpl') ? 'GPL-3.0' : 'MIT',
-            vulnerabilities: vulns.map((v) => ({
-              cve: v.cve,
-              severity: v.severity,
-              title: v.title,
-              fixedIn: v.fixedIn,
-              description: v.description,
-            })),
-          };
-
-          dependencies.push(depItem);
-
-          for (const v of vulns) {
-            issues.push({
-              id: `dep-${v.cve}-${depName}`,
-              ruleId: 'DEP-VULN-001',
-              title: `Vulnerable Dependency: ${depName} (${v.cve})`,
-              description: `${v.title} - Fixed in version ${v.fixedIn}.`,
-              category: 'DEPENDENCY',
-              severity: v.severity,
-              cwe: 'CWE-1395',
-              location: { filePath: file.path, startLine: 1, endLine: 1 },
-              status: 'OPEN',
-              createdAt: new Date().toISOString(),
-            });
-          }
+            name,
+            declared,
+            locked: locked?.version,
+            version: locked?.version ?? minimumNpmVersion(declared),
+            license: typeof locked?.license === 'string' ? locked.license : undefined,
+            isDirect: !!pkg.dependencies?.[name],
+            filePath: file.path,
+          });
         }
       } catch {
         // Ignore malformed JSON
       }
     }
 
-    // 2. Python requirements.txt
+    // 2. Python requirements.txt and Pipfile
     if (baseName === 'requirements.txt' || baseName === 'Pipfile') {
-      const lines = file.content.split(/\r?\n/);
-      for (const line of lines) {
+      const isPipfile = baseName === 'Pipfile';
+      let inPackages = !isPipfile;
+
+      for (const line of file.content.split(/\r?\n/)) {
         const trimmed = line.trim();
-        if (!trimmed || trimmed.startsWith('#')) continue;
-
-        const match = trimmed.match(/^([a-zA-Z0-9_\-.]+)(?:==|>=|<=|~=)?(.*)$/);
-        if (match) {
-          const depName = match[1];
-          const version = match[2] || 'unknown';
-          const vulns = KNOWN_CVE_DATABASE.filter((k) => k.name.toLowerCase() === depName.toLowerCase());
-
-          dependencies.push({
-            id: `pip-${depName}`,
-            name: depName,
-            currentVersion: version,
-            ecosystem: 'pip',
-            isDirect: true,
-            isOutdated: false,
-            vulnerabilities: vulns.map((v) => ({
-              cve: v.cve,
-              severity: v.severity,
-              title: v.title,
-              fixedIn: v.fixedIn,
-              description: v.description,
-            })),
-          });
-
-          for (const v of vulns) {
-            issues.push({
-              id: `dep-pip-${v.cve}-${depName}`,
-              ruleId: 'DEP-VULN-001',
-              title: `Vulnerable Python Package: ${depName} (${v.cve})`,
-              description: `${v.title} - Recommended update to ${v.fixedIn}.`,
-              category: 'DEPENDENCY',
-              severity: v.severity,
-              cwe: 'CWE-1395',
-              location: { filePath: file.path, startLine: 1, endLine: 1 },
-              status: 'OPEN',
-              createdAt: new Date().toISOString(),
-            });
-          }
+        if (isPipfile && trimmed.startsWith('[')) {
+          inPackages = /^\[(?:dev-)?packages\]/.test(trimmed);
+          continue;
         }
+        if (!inPackages) continue;
+
+        const match = isPipfile
+          ? trimmed.match(/^"?([A-Za-z0-9][\w.-]*)"?\s*=\s*(?:\{.*?version\s*=\s*)?"([^"]*)"/)
+          : trimmed.match(/^([A-Za-z0-9][\w.-]*)\s*(?:\[[^\]]*\])?\s*([^;#]*)/);
+        if (!match) continue;
+
+        const declared = match[2].trim();
+        addDependency({
+          ecosystem: 'pip',
+          name: match[1],
+          declared,
+          version: minimumPipVersion(declared),
+          isDirect: true,
+          filePath: file.path,
+        });
       }
     }
 
@@ -221,10 +280,9 @@ export function analyzeDependencies(files: ProjectFileEntry[]): DependenciesAnal
             dependencies.push({
               id: `gomod-${parts[0]}`,
               name: parts[0],
-              currentVersion: parts[1] || 'v1.0.0',
+              currentVersion: parts[1] || 'unspecified',
               ecosystem: 'gomod',
               isDirect: true,
-              isOutdated: false,
               vulnerabilities: [],
             });
           }

@@ -100,65 +100,31 @@ export default function ScanDetailPage({ params }: { params: Promise<{ id: strin
   }
 
   const scores: Scores = {
-    overall: scan.overallScore || 100,
-    grade: (scan.grade || 'A+') as any,
-    security: scan.securityScore || 100,
-    quality: scan.qualityScore || 100,
-    performance: scan.perfScore || 100,
-    architecture: scan.archScore || 100,
-    maintainability: scan.maintainabilityScore || 100,
-    documentation: scan.docScore || 100,
-    testing: scan.testScore || 100,
+    overall: scan.overallScore,
+    grade: scan.grade,
+    security: scan.securityScore,
+    quality: scan.qualityScore,
+    performance: scan.perfScore,
+    architecture: scan.archScore,
+    maintainability: scan.maintainabilityScore,
+    documentation: scan.docScore,
+    testing: scan.testScore,
   };
 
-  // Convert and collect all files for CodeViewer
-  const fileEntriesMap = new Map<string, string>();
+  // Source files are not stored, so only the lines quoted by findings can be shown
+  const linesByFile = new Map<string, Map<number, string | null>>();
   for (const f of scan.files || []) {
-    if (f.filePath) {
-      fileEntriesMap.set(f.filePath, f.content || '');
-    }
+    linesByFile.set(f.filePath, new Map());
   }
-
-  // Also ensure every file mentioned in issues is present in the tree
-  for (const iss of scan.issues || []) {
-    const fp = iss.location?.filePath || iss.filePath;
-    if (fp && !fileEntriesMap.has(fp)) {
-      fileEntriesMap.set(fp, '');
-    }
+  for (const { location } of scan.issues || []) {
+    const fileLines = linesByFile.get(location.filePath) ?? new Map<number, string | null>();
+    fileLines.set(location.startLine, location.snippet || fileLines.get(location.startLine) || null);
+    linesByFile.set(location.filePath, fileLines);
   }
-
-  const codeFiles = Array.from(fileEntriesMap.entries()).map(([filePath, rawContent]) => {
-    let content = rawContent;
-    if (!content) {
-      const fileIssues = (scan.issues || []).filter(
-        (i: any) => (i.location?.filePath || i.filePath) === filePath
-      );
-
-      if (fileIssues.length > 0) {
-        const maxLine = Math.max(
-          ...fileIssues.map(
-            (i: any) => i.location?.endLine || i.endLine || i.location?.startLine || i.startLine || 10
-          ),
-          20
-        );
-        const lineList: string[] = [];
-        for (let l = 1; l <= maxLine + 5; l++) {
-          const matchIssue = fileIssues.find(
-            (i: any) => (i.location?.startLine || i.startLine) === l
-          );
-          if (matchIssue && matchIssue.snippet) {
-            lineList.push(matchIssue.snippet);
-          } else {
-            lineList.push(`// Line ${l}: AST Verified Code Context`);
-          }
-        }
-        content = lineList.join('\n');
-      } else {
-        content = `// File: ${filePath}\n// Scanned and verified by AuditAI 14-Engine Core\n\nexport default function Module() {\n  return { status: "VERIFIED" };\n}`;
-      }
-    }
-    return { filePath, content };
-  });
+  const codeFiles = Array.from(linesByFile, ([filePath, fileLines]) => ({
+    filePath,
+    lines: Array.from(fileLines, ([number, text]) => ({ number, text })).sort((x, y) => x.number - y.number),
+  }));
 
   const handleSelectFileLocation = (filePath: string, line: number) => {
     setSelectedFileForViewer(filePath);
@@ -242,10 +208,19 @@ export default function ScanDetailPage({ params }: { params: Promise<{ id: strin
         {/* Tab 1: OVERVIEW */}
         {activeTab === 'OVERVIEW' && (
           <div className="space-y-6">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <ProjectScoreDial scores={scores} />
-              <RadarMetricsChart scores={scores} />
-            </div>
+            {/* Unfinished scans still carry the database default scores of 100 */}
+            {scan.status === 'COMPLETED' ? (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <ProjectScoreDial scores={scores} />
+                <RadarMetricsChart scores={scores} />
+              </div>
+            ) : (
+              <div className="clean-card p-6 text-sm text-foreground">
+                {scan.status === 'FAILED'
+                  ? `This scan failed, so it has no scores. ${scan.errorMessage || ''}`
+                  : 'This scan has not finished, so it has no scores yet.'}
+              </div>
+            )}
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <SeverityBarChart issues={scan.issues || []} />
@@ -295,30 +270,13 @@ export default function ScanDetailPage({ params }: { params: Promise<{ id: strin
 
         {/* Tab 4: ARCHITECTURE */}
         {activeTab === 'ARCH' && (
-          <ArchitectureGraph
-            architecture={{
-              nodes: (codeFiles.length > 0 ? codeFiles : [{ filePath: 'src/index.ts', content: '' }]).map((f: any) => ({
-                id: f.filePath,
-                label: f.filePath.split(/[/\\]/).pop() || f.filePath,
-                type: 'file',
-                inDegree: 1,
-                outDegree: 2,
-              })),
-              edges: (codeFiles.length > 1 ? codeFiles.slice(0, 12) : []).map((f: any, idx: number, arr: any[]) => ({
-                source: f.filePath,
-                target: (arr[(idx + 1) % arr.length] || f).filePath,
-                weight: 1,
-                type: 'import',
-                isCircular: idx === 0 && arr.length > 2,
-              })),
-              circularDependencies: codeFiles.length > 2 ? [
-                [codeFiles[0].filePath, codeFiles[1].filePath, codeFiles[0].filePath]
-              ] : [],
-              layerViolations: [],
-              packageCouplingScore: scan.archScore || 85,
-              cohesionScore: scan.qualityScore || 88,
-            }}
-          />
+          scan.architecture ? (
+            <ArchitectureGraph architecture={scan.architecture} />
+          ) : (
+            <div className="clean-card p-12 text-center text-xs text-muted-foreground">
+              No architecture data was recorded for this scan.
+            </div>
+          )
         )}
 
         {/* Tab 5: DEPENDENCIES */}

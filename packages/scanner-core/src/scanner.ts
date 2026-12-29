@@ -16,7 +16,7 @@ import { analyzeApis } from './modules/api';
 import { analyzeDatabase } from './modules/database';
 import { analyzeTests } from './modules/tests';
 import { analyzeDocumentation } from './modules/documentation';
-import { analyzeGitHistory } from './modules/git';
+import { analyzeRepositoryHealth } from './modules/git';
 
 // Several detectors take quadratic time on a single line, so very long (usually minified)
 // lines are cut off before analysis.
@@ -87,7 +87,7 @@ export class ProjectScanner {
     allIssues.push(...complexityResult.issues);
 
     // 5. Dependency & CVE Analysis
-    reportProgress(5, TOTAL_STEPS, 'Dependency Vulnerabilities', 'Parsing lockfiles and matching known CVE database...');
+    reportProgress(5, TOTAL_STEPS, 'Dependency Vulnerabilities', 'Parsing manifests and matching built-in advisories...');
     const depResult = analyzeDependencies(originalFiles); // manifests may be minified JSON
     allIssues.push(...depResult.issues);
 
@@ -122,17 +122,14 @@ export class ProjectScanner {
     allIssues.push(...docResult.issues);
 
     // 12. Git & Repository Health
-    reportProgress(12, TOTAL_STEPS, 'Repository Health', 'Inspecting git metadata and contributor distribution...');
-    const gitResult = analyzeGitHistory(files);
+    reportProgress(12, TOTAL_STEPS, 'Repository Health', 'Checking repository configuration...');
+    const gitResult = analyzeRepositoryHealth(files);
     allIssues.push(...gitResult.issues);
 
     // 13. Project Statistics Aggregation
     reportProgress(13, TOTAL_STEPS, 'Metric Aggregation', 'Aggregating lines of code and language distribution...');
     const statsResult = analyzeProjectStatistics(
       files,
-      25,
-      120,
-      15,
       complexityResult.cyclomaticComplexity,
       complexityResult.cognitiveComplexity,
       complexityResult.maintainabilityIndex
@@ -159,7 +156,6 @@ export class ProjectScanner {
           vulnerableExample: issue.location.snippet || 'Vulnerable code snippet',
           diffPatch: `--- a/${issue.location.filePath}\n+++ b/${issue.location.filePath}\n@@ -${issue.location.startLine},1 +${issue.location.startLine},1 @@\n- ${issue.location.snippet || '// vulnerable'}\n+ // Recommended Secure Replacement\n+ ${rule.recommendation}`,
           estimatedEffort: rule.effort || '20 minutes',
-          confidence: 95,
           references: [rule.cwe ? `https://cwe.mitre.org/data/definitions/${rule.cwe.replace('CWE-', '')}.html` : 'https://owasp.org'],
         };
       }
@@ -189,7 +185,6 @@ export class ProjectScanner {
       databaseModels: dbResult.models,
       dockerIssuesCount,
       k8sIssuesCount,
-      gitStats: gitResult.stats,
     };
   }
 }

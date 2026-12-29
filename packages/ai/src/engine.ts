@@ -69,7 +69,6 @@ export class AIEngine {
       recommendedFix: fixSnippet,
       diffPatch: patch,
       estimatedEffort: rule?.effort || '20 minutes',
-      confidence: 96,
       references: [
         issue.cwe ? `https://cwe.mitre.org/data/definitions/${issue.cwe.replace('CWE-', '')}.html` : 'https://owasp.org',
         'https://cheatsheetseries.owasp.org',

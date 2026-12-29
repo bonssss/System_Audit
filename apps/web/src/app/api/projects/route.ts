@@ -16,6 +16,7 @@ export async function GET() {
       where,
       orderBy: { updatedAt: 'desc' },
       include: {
+        _count: { select: { scans: true } },
         scans: {
           orderBy: { createdAt: 'desc' },
           take: 1,
@@ -46,7 +47,7 @@ export async function GET() {
         lastScanDate: latestScan?.createdAt.toISOString() || null,
         latestScore: p.latestScore,
         latestGrade: p.latestGrade,
-        scansCount: p.scans.length,
+        scansCount: p._count.scans,
         criticalIssuesCount: criticalCount,
         highIssuesCount: highCount,
       };
